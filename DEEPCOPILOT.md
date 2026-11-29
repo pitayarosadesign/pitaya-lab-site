@@ -87,10 +87,11 @@ Eventos cableados:
 - El fulfillment manual del admin (`manualOrderFulfillment.ts`) también respeta la bandera.
 - Para REACTIVAR: `ENVIA_FULFILLMENT_ENABLED=true` en `.env` y en Vercel. No requiere cambios de código.
 
-### Disponibilidad en tienda (CDMX + Jalisco)
-- `products.stock` / `product_variants.stock` = stock online de Envía CDMX.
+### Disponibilidad en tienda (solo CDMX)
+- `products.stock` / `product_variants.stock` = stock online de Envía CDMX; es el ÚNICO stock vendible en la tienda.
 - El stock físico local vive en `inventory_by_location` (`almacen_local` = Jalisco, `almacen_central` = CDMX).
-- La tienda muestra la SUMA `products.stock + almacen_local`. Helper: `apps/store/server/utils/localStock.ts` (`getLocalStockMap`), aplicado en listado (`products/index.get.ts`), detalle (`products/[slug].get.ts`) y validación de checkout (`checkout/create.post.ts`).
+- Jalisco (`almacen_local`) NO se suma a la disponibilidad: funciona como colchón de reabastecimiento; se transfiere a CDMX (inbound) antes de venderse.
+- Helper conservado por si se quiere volver a sumar Jalisco: `apps/store/server/utils/localStock.ts` (`getLocalStockMap`). Hoy no se usa desde ningún endpoint.
 
 ### Webhooks de Envía (registrados con URLs distintas)
 Envía registra **un webhook por URL**; por eso hay una ruta por evento:
