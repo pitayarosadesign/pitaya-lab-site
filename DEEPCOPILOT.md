@@ -80,6 +80,18 @@ Eventos cableados:
 - Payload de `order/create`: `warehouseId, orderIdentifier (PIT-XXXX), ecommerceStatus, total, currency, email, products[{ variantId, quantity, price, discount }], shippingAddress (firstName/lastName/address1/district/city/state{code,name}/country{code,name}/postalCode/phone/references)`.
 - `apps/store/stores/cart.ts` → `getCheckoutItems()` debe incluir `id` y `variantId` (se corrigió); sin eso el webhook no resuelve nada.
 
+### Feature flag ENVIA_FULFILLMENT_ENABLED (pausa / reactivación)
+- Bandera `ENVIA_FULFILLMENT_ENABLED` en `.env` y `runtimeConfig.enviaFulfillmentEnabled` (default `false`). Se setea igual en Vercel (proyectos tienda y admin).
+- `true`  → al confirmar pago se crea la orden en Envía Fulfillment (flujo normal).
+- `false` → NO se crea la orden en Envía; el webhook marca `fulfillment_status: 'pending_fulfillment'`, descuenta el stock vendible online (variante → trigger 042 recalcula `products.stock`) y loguea `[Shipping] Envia Fulfillment desactivado...`.
+- El fulfillment manual del admin (`manualOrderFulfillment.ts`) también respeta la bandera.
+- Para REACTIVAR: `ENVIA_FULFILLMENT_ENABLED=true` en `.env` y en Vercel. No requiere cambios de código.
+
+### Disponibilidad en tienda (CDMX + Jalisco)
+- `products.stock` / `product_variants.stock` = stock online de Envía CDMX.
+- El stock físico local vive en `inventory_by_location` (`almacen_local` = Jalisco, `almacen_central` = CDMX).
+- La tienda muestra la SUMA `products.stock + almacen_local`. Helper: `apps/store/server/utils/localStock.ts` (`getLocalStockMap`), aplicado en listado (`products/index.get.ts`), detalle (`products/[slug].get.ts`) y validación de checkout (`checkout/create.post.ts`).
+
 ### Webhooks de Envía (registrados con URLs distintas)
 Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 
@@ -96,6 +108,8 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - `ENVIA_FULFILLMENT_TOKEN` (secreto, Bearer). Requerido.
 - `ENVIA_FULFILLMENT_API_BASE` (default `https://apifulfillment.envia.com`).
 - `ENVIA_FULFILLMENT_COMPANY_ID`, `ENVIA_FULFILLMENT_WAREHOUSE_ID`, `ENVIA_FULFILLMENT_SHOP_ID` (opcionales, overrides).
+- `ENVIA_FULFILLMENT_ENABLED` (`true`/`false`, default `false`) — activa/desactiva la creación automática de órdenes en Envía.
+- `SHIPPING_ORIGIN_ZIP` (default `45236`) — CP origen de las cotizaciones en vivo (`quote.post.ts`).
 
 ### Pendiente
 - Alinear 3 SKUs con Envía: `BR-KIYO225`, `AC-SANT15`, `BR-PALO225` (no sincronizan stock ni se crean órdenes hasta coincidir).
