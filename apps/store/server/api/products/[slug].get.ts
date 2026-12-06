@@ -43,6 +43,7 @@ export default defineEventHandler(async (event) => {
         sku: product.sku,
         name: product.name,
         slug: product.slug,
+        isKit: isKit,
         subtitle: product.subtitle,
         description: product.description,
         longDescription: product.long_description,

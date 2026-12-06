@@ -13,6 +13,22 @@ export default defineEventHandler(async () => {
     supabaseAdmin.from('products').select('id, name'),
   ])
 
+  const kitIds = (products || []).map((p: any) => p.id)
+
+  const { data: images } = kitIds.length
+    ? await supabaseAdmin.from('product_images').select('product_id, url, is_primary').in('product_id', kitIds)
+    : { data: [] }
+
+  const imgByKit = new Map<string, string>()
+  const firstByKit = new Map<string, string>()
+  for (const img of images || []) {
+    if (img.is_primary) imgByKit.set(img.product_id, img.url)
+    else if (!firstByKit.has(img.product_id)) firstByKit.set(img.product_id, img.url)
+  }
+  for (const [pid, url] of firstByKit) {
+    if (!imgByKit.has(pid)) imgByKit.set(pid, url)
+  }
+
   const varMap = new Map((variants || []).map((v: any) => [v.id, v]))
   const prodName = new Map((prodNames || []).map((p: any) => [p.id, p.name]))
 
@@ -41,7 +57,7 @@ export default defineEventHandler(async () => {
     })
     if (!Number.isFinite(stock)) stock = 0
 
-    return { ...p, stock, components }
+    return { ...p, stock, components, image: imgByKit.get(p.id) || null }
   })
 
   return { kits }

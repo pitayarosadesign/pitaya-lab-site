@@ -22,6 +22,19 @@ export default defineEventHandler(async (event) => {
   const { error } = await supabaseAdmin.from('products').update(patch).eq('id', id).eq('is_kit', true)
   if (error) throw createError({ statusCode: 500, message: error.message })
 
+  // Imagen principal (opcional): reemplaza la anterior.
+  if (body.image?.data) {
+    await supabaseAdmin.from('product_images').delete().eq('product_id', id)
+    const url = await uploadProductImage(supabaseAdmin, id, body.image, 0)
+    await supabaseAdmin.from('product_images').insert({
+      product_id: id,
+      url,
+      alt_text: name,
+      sort_order: 0,
+      is_primary: true,
+    })
+  }
+
   // Reemplazar componentes (borrar y volver a insertar).
   await supabaseAdmin.from('kit_items').delete().eq('kit_product_id', id)
   const components = Array.isArray(body.components)

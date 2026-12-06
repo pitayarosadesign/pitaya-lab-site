@@ -59,6 +59,21 @@
         </div>
       </div>
 
+      <!-- Imagen principal -->
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">Imagen principal</label>
+        <div class="flex items-center gap-4">
+          <div class="w-24 h-24 rounded-xl overflow-hidden bg-gray-50 border border-gray-200 flex items-center justify-center flex-shrink-0">
+            <img v-if="form.imagePreview" :src="form.imagePreview" class="w-full h-full object-cover" alt="Imagen del kit" />
+            <span v-else class="text-gray-300 text-3xl">🎁</span>
+          </div>
+          <label class="cursor-pointer px-4 py-2 border border-gray-200 hover:border-primary-400 text-gray-600 hover:text-primary-700 rounded-lg text-sm font-medium transition-colors">
+            {{ form.imagePreview ? 'Cambiar imagen' : 'Subir imagen' }}
+            <input type="file" accept="image/*" class="hidden" @change="onImageFile" />
+          </label>
+        </div>
+      </div>
+
       <!-- Componentes -->
       <div>
         <div class="flex items-center justify-between mb-2">
@@ -104,8 +119,16 @@
         <tbody class="divide-y divide-gray-100">
           <tr v-for="k in kits" :key="k.id">
             <td class="px-4 py-3">
-              <div class="font-semibold text-gray-900">{{ k.name }}</div>
-              <div class="text-xs text-gray-400">{{ money(k.price) }}</div>
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0 flex items-center justify-center">
+                  <img v-if="k.image" :src="k.image" class="w-full h-full object-cover" alt="" />
+                  <span v-else class="text-lg text-gray-300">🎁</span>
+                </div>
+                <div>
+                  <div class="font-semibold text-gray-900">{{ k.name }}</div>
+                  <div class="text-xs text-gray-400">{{ money(k.price) }}</div>
+                </div>
+              </div>
             </td>
             <td class="px-4 py-3 font-mono text-xs">{{ k.sku }}</td>
             <td class="px-4 py-3">
@@ -146,6 +169,8 @@ const emptyForm = () => ({
   price: 0,
   subtitle: '',
   description: '',
+  imageData: null,
+  imagePreview: '',
   components: [],
 })
 const form = reactive(emptyForm())
@@ -191,6 +216,8 @@ function openForm(kit) {
     form.price = Number(kit.price) || 0
     form.subtitle = kit.subtitle || ''
     form.description = kit.description || ''
+    form.imagePreview = kit.image || ''
+    form.imageData = null
     form.components = (kit.components || []).map(c => ({
       component_variant_id: c.component_variant_id,
       quantity: c.quantity,
@@ -203,6 +230,18 @@ function openForm(kit) {
 
 function addComponent() {
   form.components.push({ component_variant_id: '', quantity: 1 })
+}
+
+function onImageFile(e) {
+  const file = e.target.files?.[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    form.imageData = { name: file.name, type: file.type, data: reader.result }
+    form.imagePreview = reader.result
+  }
+  reader.readAsDataURL(file)
+  e.target.value = ''
 }
 
 async function save() {
@@ -219,6 +258,7 @@ async function save() {
       description: form.description,
       components: form.components.filter(c => c.component_variant_id),
     }
+    if (form.imageData) payload.image = form.imageData
     if (form.id) {
       await $fetch(`/api/kits/${form.id}`, { method: 'PUT', body: payload })
     } else {

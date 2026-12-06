@@ -54,6 +54,18 @@ export default defineEventHandler(async (event) => {
     sort_order: 0,
   })
 
+  // Imagen principal (opcional)
+  if (body.image?.data) {
+    const url = await uploadProductImage(supabaseAdmin, product.id, body.image, 0)
+    await supabaseAdmin.from('product_images').insert({
+      product_id: product.id,
+      url,
+      alt_text: name,
+      sort_order: 0,
+      is_primary: true,
+    })
+  }
+
   const components = Array.isArray(body.components)
     ? body.components.filter((c: any) => c?.component_variant_id)
     : []

@@ -1066,6 +1066,8 @@ const selectedFragrance = computed(() => {
   if (!selectedVariant.value) return null
   const frag = fragranceOfVariant(selectedVariant.value)
   if (frag) return frag
+  // Los kits no tienen ficha de aroma propia: sus componentes sí la traen.
+  if (product.value?.isKit) return null
   // Fallback: si la variante no está vinculada a un perfil, derivar de su nombre
   return {
     id: selectedVariant.value.id,
