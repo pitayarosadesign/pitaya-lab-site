@@ -7,13 +7,22 @@
           Bundles armados con productos de stock. Su disponibilidad se calcula con los componentes y se venden con SKU propio registrable en Envía.
         </p>
       </div>
-      <button
-        v-if="!formOpen"
-        @click="openForm()"
-        class="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-medium transition-colors"
-      >
-        + Nuevo kit
-      </button>
+      <div class="flex items-center gap-2">
+        <a
+          href="/api/kits/export-envia"
+          download
+          class="px-4 py-2.5 border border-gray-200 hover:border-primary-400 text-gray-600 hover:text-primary-700 rounded-lg text-sm font-medium transition-colors"
+        >
+          ⬇ Plantilla Envía
+        </a>
+        <button
+          v-if="!formOpen"
+          @click="openForm()"
+          class="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-medium transition-colors"
+        >
+          + Nuevo kit
+        </button>
+      </div>
     </div>
 
     <!-- Formulario crear/editar -->
@@ -108,7 +117,6 @@
               </div>
             </td>
             <td class="px-4 py-3 text-right whitespace-nowrap">
-              <button @click="registerEnvia(k)" class="text-xs text-primary-600 hover:text-primary-700 mr-3">Registrar en Envía</button>
               <button @click="openForm(k)" class="text-xs text-gray-500 hover:text-gray-700 mr-3">Editar</button>
               <button @click="remove(k)" class="text-xs text-red-500 hover:text-red-700">Eliminar</button>
             </td>
@@ -236,17 +244,6 @@ async function remove(kit) {
     await loadKits()
   } catch (e) {
     alert('Error al eliminar: ' + (e.data?.message || e.message))
-  }
-}
-
-async function registerEnvia(kit) {
-  if (!confirm(`Registrar "${kit.name}" (${kit.sku}) en Envía Fulfillment?`)) return
-  try {
-    await $fetch('/api/kits/register-envia', { method: 'POST', body: { productId: kit.id } })
-    alert('✅ Kit registrado en Envía. Vincula sus componentes desde el panel de Envía.')
-  } catch (e) {
-    console.error('Error registrando en Envía:', e)
-    alert('Error al registrar en Envía: ' + (e.data?.message || e.message))
   }
 }
 

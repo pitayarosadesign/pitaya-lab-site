@@ -122,7 +122,7 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - Un kit es un `products` con `is_kit = true`, SKU propio y una variante espejo (mismo SKU). Se vende como producto normal en la tienda.
 - Componentes: tabla `kit_items(kit_product_id, component_product_id, quantity, sort_order)` (migración `044_kit_items.sql`).
 - Disponibilidad = `min(floor(stock_componente / cantidad))` entre componentes. Helper: `apps/store/server/utils/kitStock.ts` (`getKitStockMap`), aplicado en `products/index.get.ts`, `products/[slug].get.ts` y `checkout/create.post.ts`.
-- Envía registra el kit con su SKU y lo ENSAMBLA (kitting nativo). Registrar: admin → Kits → "Registrar en Envía" (`apps/admin/server/api/kits/register-envia.post.ts` → `createEnviaFulfillmentProduct`).
+- Envía crea el kit desde su panel: Inventario → "Agregar kit" (manual o masivo). El SKU del kit lo CREA Envía (no requiere SKU previo) y debe coincidir con el de nuestro admin. Export para carga masiva: `apps/admin/server/api/kits/export-envia.get.ts` (columnas Kit | Bundle Sku | Producto | SKU del producto | Cantidad).
 - Gestión: admin → **Kits** (`apps/admin/pages/kits/index.vue` + `apps/admin/server/api/kits/*`). Crear/editar/eliminar/registrar sin tocar código.
 - IMPORTANTE: la migración 044 debe aplicarse en Supabase antes de usar kits (el helper del store es resiliente y no rompe si la tabla no existe).
 
