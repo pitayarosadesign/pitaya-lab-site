@@ -5,11 +5,11 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  *
  * Un kit (products.is_kit = true) no tiene stock propio: su disponibilidad se
  * calcula como el mínimo de "cuántas piezas se pueden armar" con el stock de
- * sus componentes (kit_items). Devuelve un Map<productId, { stock, components }>
- * solo para los productos que son kits.
+ * sus componentes. Cada componente es una VARIANTE (product_variants) con su
+ * propio SKU (ej. Room Spray 250 ml).
  *
- * Resiliente: si la migración 044 (tabla kit_items / columna is_kit) aún no se
- * aplicó en la BD, devuelve un Map vacío para no romper los endpoints del store.
+ * Devuelve Map<productId, { stock, components }> solo para productos que son kits.
+ * Resiliente: si la migración aún no está aplicada, devuelve Map vacío.
  */
 export async function getKitStockMap(
   supabase: SupabaseClient,
@@ -31,7 +31,7 @@ export async function getKitStockMap(
 
     const { data: items } = await supabase
       .from('kit_items')
-      .select('kit_product_id, component_product_id, quantity, sort_order')
+      .select('kit_product_id, component_variant_id, quantity, sort_order')
       .in('kit_product_id', kitIds)
       .order('sort_order')
 
@@ -40,12 +40,12 @@ export async function getKitStockMap(
       return map
     }
 
-    const componentIds = [...new Set(items.map((i: any) => i.component_product_id))]
-    const { data: comps } = await supabase
-      .from('products')
-      .select('id, name, sku, stock')
-      .in('id', componentIds)
-    const compMap = new Map((comps || []).map((c: any) => [c.id, c]))
+    const variantIds = [...new Set(items.map((i: any) => i.component_variant_id))]
+    const { data: variants } = await supabase
+      .from('product_variants')
+      .select('id, name, sku, stock, product_id')
+      .in('id', variantIds)
+    const varMap = new Map((variants || []).map((v: any) => [v.id, v]))
 
     for (const k of kits || []) {
       const kitItems = items.filter((i: any) => i.kit_product_id === k.id)
@@ -53,15 +53,15 @@ export async function getKitStockMap(
       const components: any[] = []
 
       for (const it of kitItems) {
-        const c = compMap.get(it.component_product_id)
-        const available = Math.max(0, Number(c?.stock) || 0)
+        const v = varMap.get(it.component_variant_id)
+        const available = Math.max(0, Number(v?.stock) || 0)
         const quantity = Math.max(1, Number(it.quantity) || 1)
         const canMake = Math.floor(available / quantity)
         stock = Math.min(stock, canMake)
         components.push({
-          productId: c?.id || it.component_product_id,
-          name: c?.name || null,
-          sku: c?.sku || null,
+          variantId: v?.id || it.component_variant_id,
+          name: v?.name || null,
+          sku: v?.sku || null,
           quantity,
           available,
           canMake,
@@ -72,7 +72,6 @@ export async function getKitStockMap(
       map.set(k.id, { stock, components })
     }
   } catch (e) {
-    // Migración 044 no aplicada aún u otro error: sin kits, no romper el store.
     console.warn('[kitStock] No se pudo calcular stock de kits:', (e as Error)?.message)
   }
 

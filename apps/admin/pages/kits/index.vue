@@ -67,9 +67,9 @@
         </div>
         <div class="space-y-2">
           <div v-for="(c, i) in form.components" :key="i" class="flex items-center gap-3">
-            <select v-model="c.component_product_id" class="flex-1 px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm">
-              <option value="" disabled>Selecciona producto</option>
-              <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }} ({{ p.sku }}) — stock {{ p.stock }}</option>
+            <select v-model="c.component_variant_id" class="flex-1 px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm">
+              <option value="" disabled>Selecciona producto / variante</option>
+              <option v-for="o in componentOptions" :key="o.id" :value="o.id">{{ o.label }}</option>
             </select>
             <input v-model.number="c.quantity" type="number" min="1" step="1" class="w-20 px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm font-mono" />
             <button @click="form.components.splice(i, 1)" type="button" class="text-red-500 hover:text-red-700 text-sm">Quitar</button>
@@ -113,7 +113,7 @@
             </td>
             <td class="px-4 py-3 text-xs text-gray-500">
               <div v-for="c in k.components" :key="c.id">
-                {{ c.quantity }} × {{ c.name || c.sku }} <span class="text-gray-300">(armables {{ c.canMake }})</span>
+                {{ c.quantity }} × {{ c.productName ? c.productName + ' — ' : '' }}{{ c.name || c.sku }} <span class="text-gray-300">(armables {{ c.canMake }})</span>
               </div>
             </td>
             <td class="px-4 py-3 text-right whitespace-nowrap">
@@ -133,9 +133,8 @@
 <script setup>
 useSeoMeta({ title: 'Kits | PITAYA LAB' })
 
-const supabase = useSupabase()
 const kits = ref([])
-const products = ref([])
+const componentOptions = ref([])
 const formOpen = ref(false)
 const saving = ref(false)
 
@@ -165,14 +164,13 @@ function autoSku() {
 
 watch(() => form.name, autoSku)
 
-async function loadProducts() {
-  const { data } = await supabase
-    .from('products')
-    .select('id, name, sku, stock')
-    .eq('is_active', true)
-    .eq('is_kit', false)
-    .order('name')
-  products.value = data || []
+async function loadComponents() {
+  try {
+    const res = await $fetch('/api/kits/components')
+    componentOptions.value = res.components || []
+  } catch (e) {
+    console.error('Error cargando componentes:', e)
+  }
 }
 
 async function loadKits() {
@@ -194,7 +192,7 @@ function openForm(kit) {
     form.subtitle = kit.subtitle || ''
     form.description = kit.description || ''
     form.components = (kit.components || []).map(c => ({
-      component_product_id: c.component_product_id,
+      component_variant_id: c.component_variant_id,
       quantity: c.quantity,
     }))
   } else {
@@ -204,7 +202,7 @@ function openForm(kit) {
 }
 
 function addComponent() {
-  form.components.push({ component_product_id: '', quantity: 1 })
+  form.components.push({ component_variant_id: '', quantity: 1 })
 }
 
 async function save() {
@@ -219,7 +217,7 @@ async function save() {
       price: form.price,
       subtitle: form.subtitle,
       description: form.description,
-      components: form.components.filter(c => c.component_product_id),
+      components: form.components.filter(c => c.component_variant_id),
     }
     if (form.id) {
       await $fetch(`/api/kits/${form.id}`, { method: 'PUT', body: payload })
@@ -248,6 +246,6 @@ async function remove(kit) {
 }
 
 onMounted(async () => {
-  await Promise.all([loadProducts(), loadKits()])
+  await Promise.all([loadComponents(), loadKits()])
 })
 </script>

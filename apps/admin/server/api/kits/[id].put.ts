@@ -25,12 +25,12 @@ export default defineEventHandler(async (event) => {
   // Reemplazar componentes (borrar y volver a insertar).
   await supabaseAdmin.from('kit_items').delete().eq('kit_product_id', id)
   const components = Array.isArray(body.components)
-    ? body.components.filter((c: any) => c?.component_product_id)
+    ? body.components.filter((c: any) => c?.component_variant_id)
     : []
   if (components.length) {
     const rows = components.map((c: any, i: number) => ({
       kit_product_id: id,
-      component_product_id: c.component_product_id,
+      component_variant_id: c.component_variant_id,
       quantity: Math.max(1, Number(c.quantity) || 1),
       sort_order: i,
     }))

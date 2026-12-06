@@ -9,7 +9,7 @@ function csvField(v: any): string {
  * GET /api/kits/export-envia
  * Descarga la plantilla masiva de Envía Fulfillment para "Agregar kit".
  * Columnas: Kit | Bundle Sku | Producto | SKU del producto | Cantidad
- * (una fila por componente; nombre y SKU del kit repetidos).
+ * (una fila por componente-variante; nombre y SKU del kit repetidos).
  */
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
@@ -17,13 +17,13 @@ export default defineEventHandler(async (event) => {
     auth: { persistSession: false, autoRefreshToken: false },
   })
 
-  const [{ data: kits }, { data: items }, { data: comps }] = await Promise.all([
+  const [{ data: kits }, { data: items }, { data: variants }] = await Promise.all([
     supabaseAdmin.from('products').select('id, name, sku').eq('is_kit', true).order('name'),
-    supabaseAdmin.from('kit_items').select('kit_product_id, component_product_id, quantity, sort_order'),
-    supabaseAdmin.from('products').select('id, name, sku'),
+    supabaseAdmin.from('kit_items').select('kit_product_id, component_variant_id, quantity, sort_order'),
+    supabaseAdmin.from('product_variants').select('id, name, sku'),
   ])
 
-  const compById = new Map((comps || []).map((c: any) => [c.id, c]))
+  const varById = new Map((variants || []).map((v: any) => [v.id, v]))
 
   const rows: string[] = [
     [csvField('Kit'), csvField('Bundle Sku'), csvField('Producto'), csvField('SKU del producto'), csvField('Cantidad')].join(','),
@@ -35,12 +35,12 @@ export default defineEventHandler(async (event) => {
       .sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0))
 
     for (const it of its) {
-      const c = compById.get(it.component_product_id)
+      const v = varById.get(it.component_variant_id)
       rows.push([
         csvField(kit.name),
         csvField(kit.sku),
-        csvField(c?.name || ''),
-        csvField(c?.sku || ''),
+        csvField(v?.name || ''),
+        csvField(v?.sku || ''),
         csvField(it.quantity),
       ].join(','))
     }

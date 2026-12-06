@@ -120,11 +120,11 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 ## Kits virtuales (bundles por disponibilidad)
 
 - Un kit es un `products` con `is_kit = true`, SKU propio y una variante espejo (mismo SKU). Se vende como producto normal en la tienda.
-- Componentes: tabla `kit_items(kit_product_id, component_product_id, quantity, sort_order)` (migración `044_kit_items.sql`).
+- Componentes: tabla `kit_items(kit_product_id, component_variant_id, quantity, sort_order)` (migraciones `044_kit_items.sql` + `045_kit_items_variant.sql`). Cada componente es una VARIANTE (SKU específico, ej. 250 ml), no un producto genérico.
 - Disponibilidad = `min(floor(stock_componente / cantidad))` entre componentes. Helper: `apps/store/server/utils/kitStock.ts` (`getKitStockMap`), aplicado en `products/index.get.ts`, `products/[slug].get.ts` y `checkout/create.post.ts`.
 - Envía crea el kit desde su panel: Inventario → "Agregar kit" (manual o masivo). El SKU del kit lo CREA Envía (no requiere SKU previo) y debe coincidir con el de nuestro admin. Export para carga masiva: `apps/admin/server/api/kits/export-envia.get.ts` (columnas Kit | Bundle Sku | Producto | SKU del producto | Cantidad).
 - Gestión: admin → **Kits** (`apps/admin/pages/kits/index.vue` + `apps/admin/server/api/kits/*`). Crear/editar/eliminar/registrar sin tocar código.
-- IMPORTANTE: la migración 044 debe aplicarse en Supabase antes de usar kits (el helper del store es resiliente y no rompe si la tabla no existe).
+- IMPORTANTE: aplicar las migraciones 044 y 045 en Supabase antes de usar kits (el helper del store es resiliente y no rompe si la tabla no existe).
 
 ## Reglas de envío (site_config.shipping)
 
