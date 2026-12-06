@@ -261,6 +261,7 @@
               :amazon-link="product.amazonLink"
               :product-slug="product.slug"
               :price="product.price"
+              :compare-at-price="product.compareAtPrice"
               :price-from="product.priceFrom"
               :has-price-range="product.hasPriceRange"
               :product-id="product.id"

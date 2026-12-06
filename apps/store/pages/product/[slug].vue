@@ -716,6 +716,7 @@
               :amazon-link="rp.amazonLink"
               :product-slug="rp.slug"
               :price="rp.price"
+              :compare-at-price="rp.compareAtPrice"
               :price-from="rp.priceFrom"
               :has-price-range="rp.hasPriceRange"
               :product-id="rp.id"

@@ -21,6 +21,7 @@
           :amazon-link="product.amazonLink"
           :product-slug="product.slug || product.id"
           :price="product.price"
+          :compare-at-price="product.compareAtPrice"
           :price-from="product.priceFrom"
           :has-price-range="product.hasPriceRange"
           :product-id="product.id"
@@ -158,6 +159,7 @@ async function loadProducts() {
         subtitle: p.subtitle || '',
         description: p.description || '',
         price: p.price || 0,
+        compareAtPrice: p.compare_at_price || null,
         priceFrom,
         hasPriceRange,
         image: primaryImg?.url || null,

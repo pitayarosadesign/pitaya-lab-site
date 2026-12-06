@@ -120,6 +120,7 @@
             <th class="px-4 py-3">Kit</th>
             <th class="px-4 py-3">SKU</th>
             <th class="px-4 py-3">Disponible</th>
+            <th class="px-4 py-3">Estado</th>
             <th class="px-4 py-3">Componentes</th>
             <th class="px-4 py-3 text-right">Acciones</th>
           </tr>
@@ -142,6 +143,11 @@
             <td class="px-4 py-3">
               <span :class="k.stock > 0 ? 'text-green-600 font-bold' : 'text-red-500'">{{ k.stock }}</span>
             </td>
+            <td class="px-4 py-3">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" :class="k.is_active === false ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'">
+                {{ k.is_active === false ? 'Borrador' : 'Activo' }}
+              </span>
+            </td>
             <td class="px-4 py-3 text-xs text-gray-500">
               <div v-for="c in k.components" :key="c.id">
                 {{ c.quantity }} × {{ c.productName ? c.productName + ' — ' : '' }}{{ c.name || c.sku }} <span class="text-gray-300">(armables {{ c.canMake }})</span>
@@ -153,7 +159,7 @@
             </td>
           </tr>
           <tr v-if="!kits.length">
-            <td colspan="5" class="px-4 py-10 text-center text-gray-400">Aún no hay kits. Crea el primero con “+ Nuevo kit”.</td>
+            <td colspan="6" class="px-4 py-10 text-center text-gray-400">Aún no hay kits. Crea el primero con “+ Nuevo kit”.</td>
           </tr>
         </tbody>
       </table>

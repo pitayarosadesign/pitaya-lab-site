@@ -23,6 +23,10 @@
         class="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide text-white shadow-sm"
         :class="badgeStyle"
       >{{ displayBadge }}</span>
+      <span
+        v-if="discountPercent"
+        class="absolute top-3 right-3 z-10 px-2 py-1 rounded-full bg-red-500 text-white text-[10px] font-bold uppercase tracking-wide shadow-sm"
+      >-{{ discountPercent }}%</span>
       <div class="absolute inset-0 bg-gradient-to-t from-earth-900/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
     </NuxtLink>
     <div v-else class="relative overflow-hidden aspect-square bg-earth-50">
@@ -39,6 +43,10 @@
         class="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide text-white shadow-sm"
         :class="badgeStyle"
       >{{ displayBadge }}</span>
+      <span
+        v-if="discountPercent"
+        class="absolute top-3 right-3 z-10 px-2 py-1 rounded-full bg-red-500 text-white text-[10px] font-bold uppercase tracking-wide shadow-sm"
+      >-{{ discountPercent }}%</span>
     </div>
 
     <!-- Información del producto -->
@@ -90,6 +98,7 @@
           <template v-if="hasPriceRange && priceFrom != null">Desde ${{ formatPrice(priceFrom) }}</template>
           <template v-else>${{ formatPrice(price) }}</template>
           <span class="text-sm font-normal text-earth-400">MXN</span>
+          <span v-if="discountPercent" class="block text-sm font-normal text-earth-400 line-through mt-0.5">${{ formatPrice(compareAtPrice) }} MXN</span>
         </p>
         <meta itemprop="price" :content="String(hasPriceRange && priceFrom != null ? priceFrom : price)" />
         <meta itemprop="priceCurrency" content="MXN" />
@@ -207,6 +216,11 @@ const props = defineProps({
     type: Number,
     default: 0
   },
+  // Precio comparativo (tachado) para calcular el % de descuento.
+  compareAtPrice: {
+    type: Number,
+    default: null
+  },
   // Precio mínimo entre variantes (para mostrar "Desde $mín")
   priceFrom: {
     type: Number,
@@ -323,6 +337,19 @@ function formatPrice(price) {
 // Distintivo visible: el badge manual o, si está vacío, "Best Seller" para destacados.
 const displayBadge = computed(() => badgeLabel(props.badge, props.isFeatured))
 const badgeStyle = computed(() => badgeClass(displayBadge.value))
+
+// Precio efectivo mostrado (mínimo entre variantes si hay rango "Desde").
+const effectivePrice = computed(() =>
+  props.hasPriceRange && props.priceFrom != null ? Number(props.priceFrom) : Number(props.price)
+)
+
+// % de descuento cuando el precio comparativo supera al precio mostrado.
+const discountPercent = computed(() => {
+  const comp = Number(props.compareAtPrice)
+  const base = effectivePrice.value
+  if (!comp || !base || comp <= base) return null
+  return Math.round((1 - base / comp) * 100)
+})
 
 function addToCart() {
   // Agotado o sin stock restante: no permitir agregar.
