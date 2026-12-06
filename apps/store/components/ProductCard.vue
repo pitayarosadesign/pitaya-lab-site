@@ -112,11 +112,11 @@
         {{ shortDescription }}
       </p>
 
-      <!-- 🌸 Fragancias disponibles -->
-      <div v-if="fragrances && fragrances.length" class="mb-3">
+      <!-- 🌸 Fragancias disponibles (deduplicadas por perfil de aroma) -->
+      <div v-if="uniqueFragrances.length" class="mb-3">
         <div class="flex flex-wrap gap-1.5">
           <span
-            v-for="frag in fragrances.slice(0, 4)"
+            v-for="frag in uniqueFragrances.slice(0, 4)"
             :key="frag.id"
             class="inline-flex items-center px-2 py-0.5 rounded-full bg-primary-50 text-primary-700 text-[11px] font-medium border border-primary-100"
             :title="frag.name"
@@ -124,10 +124,10 @@
             {{ frag.name }}
           </span>
           <span
-            v-if="fragrances.length > 4"
+            v-if="uniqueFragrances.length > 4"
             class="inline-flex items-center px-2 py-0.5 rounded-full bg-earth-50 text-earth-500 text-[11px] font-medium"
           >
-            +{{ fragrances.length - 4 }}
+            +{{ uniqueFragrances.length - 4 }}
           </span>
         </div>
       </div>
@@ -398,6 +398,17 @@ const showRating = computed(() => props.reviewCount >= 1 && props.avgRating != n
 
 // Enlace de la insignia: detalle del producto con scroll a la sección de reseñas.
 const ratingLink = computed(() => `${productLink.value}#reseñas`)
+
+// Fragancias únicas: un producto con varias presentaciones (125 ml / 250 ml) del
+// mismo aroma repetía la píldora; se deduplica por id de perfil (fallback nombre).
+const uniqueFragrances = computed(() => {
+  const seen = new Map()
+  for (const f of props.fragrances || []) {
+    const key = f?.id != null ? String(f.id) : String(f?.name || '').trim().toLowerCase()
+    if (key && !seen.has(key)) seen.set(key, f)
+  }
+  return [...seen.values()]
+})
 
 // Distintivo visible: el badge manual o, si está vacío, "Best Seller" para destacados.
 const displayBadge = computed(() => badgeLabel(props.badge, props.isFeatured))
