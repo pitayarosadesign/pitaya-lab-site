@@ -42,6 +42,10 @@
           <input v-model.number="form.price" type="number" min="0" step="1" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm font-mono" />
         </div>
         <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Precio comparativa ($)</label>
+          <input v-model.number="form.compareAtPrice" type="number" min="0" step="0.01" placeholder="Precio tachado" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm font-mono" />
+        </div>
+        <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">SKU</label>
           <input v-model="form.sku" type="text" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm font-mono uppercase" />
         </div>
@@ -167,6 +171,7 @@ const emptyForm = () => ({
   slug: '',
   sku: '',
   price: 0,
+  compareAtPrice: null,
   subtitle: '',
   description: '',
   imageData: null,
@@ -214,6 +219,7 @@ function openForm(kit) {
     form.slug = kit.slug
     form.sku = kit.sku
     form.price = Number(kit.price) || 0
+    form.compareAtPrice = kit.compare_at_price ?? null
     form.subtitle = kit.subtitle || ''
     form.description = kit.description || ''
     form.imagePreview = kit.image || ''
@@ -254,6 +260,7 @@ async function save() {
       slug: form.slug,
       sku: form.sku,
       price: form.price,
+      compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : null,
       subtitle: form.subtitle,
       description: form.description,
       components: form.components.filter(c => c.component_variant_id),

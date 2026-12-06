@@ -16,11 +16,22 @@ export default defineEventHandler(async (event) => {
     subtitle: body.subtitle || null,
     description: body.description || null,
     price: Number(body.price) || 0,
+    compare_at_price: Number(body.compareAtPrice) || null,
   }
   if (body.sku) patch.sku = String(body.sku).trim().toUpperCase()
 
   const { error } = await supabaseAdmin.from('products').update(patch).eq('id', id).eq('is_kit', true)
   if (error) throw createError({ statusCode: 500, message: error.message })
+
+  // Sincronizar la variante espejo (nombre, sku, precio, compare) para que el
+  // detalle del kit muestre los valores actualizados.
+  const variantPatch: Record<string, any> = {
+    name,
+    price: patch.price,
+    compare_at_price: patch.compare_at_price,
+  }
+  if (patch.sku) variantPatch.sku = patch.sku
+  await supabaseAdmin.from('product_variants').update(variantPatch).eq('product_id', id)
 
   // Imagen principal (opcional): reemplaza la anterior.
   if (body.image?.data) {
