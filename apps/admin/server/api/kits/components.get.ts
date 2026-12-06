@@ -7,7 +7,7 @@ export default defineEventHandler(async () => {
   })
 
   const [{ data: variants }, { data: products }] = await Promise.all([
-    supabaseAdmin.from('product_variants').select('id, name, sku, stock, product_id').eq('is_active', true).order('product_id'),
+    supabaseAdmin.from('product_variants').select('id, name, sku, stock, price, product_id').eq('is_active', true).order('product_id'),
     supabaseAdmin.from('products').select('id, name').eq('is_active', true).eq('is_kit', false),
   ])
 
@@ -22,9 +22,10 @@ export default defineEventHandler(async () => {
         name: v.name,
         sku: v.sku,
         stock: v.stock,
+        price: v.price,
         productId: v.product_id,
         productName,
-        label: `${productName} — ${v.name} (${v.sku}) · stock ${v.stock}`,
+        label: `${productName} — ${v.name} (${v.sku}) · stock ${v.stock} · $${Number(v.price).toFixed(2)}`,
       }
     })
 
