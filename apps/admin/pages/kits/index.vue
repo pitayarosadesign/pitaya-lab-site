@@ -112,13 +112,20 @@
         </div>
       </div>
 
-      <div class="flex items-center justify-end pt-2 border-t border-gray-100">
+      <div class="flex items-center justify-end gap-3 pt-2 border-t border-gray-100">
         <button
-          @click="save"
+          @click="save(true)"
+          :disabled="saving"
+          class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 disabled:bg-gray-100 disabled:cursor-not-allowed text-gray-600 rounded-lg text-sm font-medium transition-colors"
+        >
+          {{ saving ? 'Guardando...' : 'Guardar borrador' }}
+        </button>
+        <button
+          @click="save(false)"
           :disabled="saving"
           class="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium transition-colors"
         >
-          {{ saving ? 'Guardando...' : (form.id ? 'Guardar cambios' : 'Crear kit') }}
+          {{ saving ? 'Guardando...' : (form.id ? 'Guardar y publicar' : 'Crear y publicar') }}
         </button>
       </div>
     </div>
@@ -165,6 +172,9 @@
               </div>
             </td>
             <td class="px-4 py-3 text-right whitespace-nowrap">
+              <button @click="toggleActive(k)" class="text-xs mr-3" :class="k.is_active === false ? 'text-green-600 hover:text-green-700 font-semibold' : 'text-gray-500 hover:text-gray-700'">
+                {{ k.is_active === false ? 'Publicar' : 'Despublicar' }}
+              </button>
               <button @click="openForm(k)" class="text-xs text-gray-500 hover:text-gray-700 mr-3">Editar</button>
               <button @click="remove(k)" class="text-xs text-red-500 hover:text-red-700">Eliminar</button>
             </td>
@@ -350,6 +360,17 @@ async function remove(kit) {
     await loadKits()
   } catch (e) {
     alert('Error al eliminar: ' + (e.data?.message || e.message))
+  }
+}
+
+async function toggleActive(k) {
+  const next = k.is_active === false
+  try {
+    await $fetch(`/api/kits/${k.id}/active`, { method: 'POST', body: { is_active: next } })
+    await loadKits()
+  } catch (e) {
+    console.error('Error cambiando estado del kit:', e)
+    alert('Error al cambiar estado: ' + (e.data?.message || e.message))
   }
 }
 

@@ -20,8 +20,8 @@
       />
       <span
         v-if="displayBadge"
-        class="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide text-white shadow-sm"
-        :class="badgeStyle"
+        class="absolute left-3 z-10 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide text-white shadow-sm"
+        :class="[badgeStyle, isSeasonal ? 'top-16' : 'top-3']"
       >{{ displayBadge }}</span>
       <span
         v-if="discountPercent"
@@ -29,10 +29,10 @@
       >-{{ discountPercent }}%</span>
       <span
         v-if="isSeasonal"
-        class="absolute bottom-3 right-3 z-10 flex items-center justify-center w-8 h-8 bg-white/90 rounded-full shadow-sm"
+        class="absolute top-3 left-3 z-10 flex items-center justify-center w-12 h-12 bg-white/90 rounded-full shadow-md"
         title="Temporada decembrina"
       >
-        <svg viewBox="0 0 32 32" class="w-5 h-5" fill="none" aria-hidden="true">
+        <svg viewBox="0 0 32 32" class="w-8 h-8" fill="none" aria-hidden="true">
           <path d="M16 15 C 8 8 2 16 7 19 C 10 21 15 17 16 15 Z" fill="#dc2626"/>
           <path d="M16 15 C 24 8 30 16 25 19 C 22 21 17 17 16 15 Z" fill="#dc2626"/>
           <rect x="14" y="14" width="4" height="4" rx="1.2" fill="#991b1b"/>
@@ -53,8 +53,8 @@
       />
       <span
         v-if="displayBadge"
-        class="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide text-white shadow-sm"
-        :class="badgeStyle"
+        class="absolute left-3 z-10 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide text-white shadow-sm"
+        :class="[badgeStyle, isSeasonal ? 'top-16' : 'top-3']"
       >{{ displayBadge }}</span>
       <span
         v-if="discountPercent"
@@ -62,10 +62,10 @@
       >-{{ discountPercent }}%</span>
       <span
         v-if="isSeasonal"
-        class="absolute bottom-3 right-3 z-10 flex items-center justify-center w-8 h-8 bg-white/90 rounded-full shadow-sm"
+        class="absolute top-3 left-3 z-10 flex items-center justify-center w-12 h-12 bg-white/90 rounded-full shadow-md"
         title="Temporada decembrina"
       >
-        <svg viewBox="0 0 32 32" class="w-5 h-5" fill="none" aria-hidden="true">
+        <svg viewBox="0 0 32 32" class="w-8 h-8" fill="none" aria-hidden="true">
           <path d="M16 15 C 8 8 2 16 7 19 C 10 21 15 17 16 15 Z" fill="#dc2626"/>
           <path d="M16 15 C 24 8 30 16 25 19 C 22 21 17 17 16 15 Z" fill="#dc2626"/>
           <rect x="14" y="14" width="4" height="4" rx="1.2" fill="#991b1b"/>
