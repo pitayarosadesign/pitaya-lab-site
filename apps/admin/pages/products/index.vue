@@ -408,7 +408,7 @@ async function loadCategories() {
 async function loadProducts() {
   loading.value = true
   try {
-    const data = await $fetch('/api/products/list')
+    const data = await $fetch('/api/products/list?excludeKits=true')
     products.value = data || []
   } catch (e) {
     console.error('Error:', e)

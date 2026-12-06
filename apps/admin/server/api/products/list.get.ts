@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
+  const { excludeKits } = getQuery(event)
 
   const supabaseAdmin = createClient(
     config.public.supabaseUrl,
@@ -10,10 +11,17 @@ export default defineEventHandler(async (event) => {
   )
 
   try {
-    const { data: products, error } = await supabaseAdmin
+    let query = supabaseAdmin
       .from('products')
       .select('*, product_categories(name, slug)')
-      .order('created_at', { ascending: false })
+
+    // Los kits se gestionan en su propia sección; aquí se excluyen del
+    // listado plano de productos (evita editarlos como producto normal).
+    if (excludeKits === 'true' || excludeKits === '1') {
+      query = query.eq('is_kit', false)
+    }
+
+    const { data: products, error } = await query.order('created_at', { ascending: false })
 
     if (error) throw error
 
