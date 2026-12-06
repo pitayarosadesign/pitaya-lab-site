@@ -121,6 +121,33 @@ async function loadProducts() {
     const { data, error } = await query
     if (error) throw error
 
+    // Stock de kits virtuales (is_kit): calcular desde componentes.
+    const kitStockMap = new Map()
+    const kitProducts = (data || []).filter(p => p.is_kit)
+    if (kitProducts.length) {
+      const kitIds = kitProducts.map(p => p.id)
+      const { data: kitItems } = await supabase
+        .from('kit_items')
+        .select('kit_product_id, component_variant_id, quantity')
+        .in('kit_product_id', kitIds)
+      if (kitItems?.length) {
+        const variantIds = [...new Set(kitItems.map(i => i.component_variant_id))]
+        const { data: kitVariants } = await supabase
+          .from('product_variants')
+          .select('id, stock')
+          .in('id', variantIds)
+        const varMap = new Map((kitVariants || []).map(v => [v.id, Math.max(0, Number(v.stock) || 0)]))
+        for (const it of kitItems) {
+          const q = Math.max(1, Number(it.quantity) || 1)
+          const can = Math.floor((varMap.get(it.component_variant_id) || 0) / q)
+          const prev = kitStockMap.get(it.kit_product_id)
+          kitStockMap.set(it.kit_product_id, prev === undefined ? can : Math.min(prev, can))
+        }
+      } else {
+        for (const k of kitProducts) kitStockMap.set(k.id, 0)
+      }
+    }
+
     // Ordenar según la selección manual (Supabase `.in()` no garantiza el orden).
     let list = (data || []).map(p => {
       const primaryImg = p.product_images?.find(img => img.is_primary) || p.product_images?.[0]
@@ -146,7 +173,7 @@ async function loadProducts() {
         amazonLink: p.amazon_link || 'https://www.amazon.com.mx/stores/PitayaLab/page/9A7C33BA-7EBF-41E8-9F0F-FEE7FE78A329',
         category: p.product_categories?.name || '',
         categorySlug: p.product_categories?.slug || '',
-        stock: p.stock,
+        stock: kitStockMap.has(p.id) ? kitStockMap.get(p.id) : p.stock,
         badge: p.badge || null,
         isFeatured: p.is_featured,
       }
