@@ -4,7 +4,7 @@
       <span class="text-2xl">🚚</span>
       <div>
         <h3 class="text-lg font-bold text-gray-900">Envíos</h3>
-        <p class="text-sm text-gray-500">Umbrales de envío gratis y mínimo de Punto Post. Se usan en ficha, carrito y checkout.</p>
+        <p class="text-sm text-gray-500">Umbrales de envío gratis (domicilio y Punto Post). Se usan en ficha, carrito y checkout.</p>
       </div>
     </div>
 
@@ -31,9 +31,9 @@
           />
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Mínimo para Punto Post ($)</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Punto Post gratis desde ($)</label>
           <input
-            v-model.number="form.point_post_min"
+            v-model.number="form.point_post_free_min"
             type="number"
             min="0"
             step="1"
@@ -62,7 +62,7 @@ const saving = ref(false)
 const defaults = {
   free_shipping_min: 799,
   shipping_fee: 99,
-  point_post_min: 250,
+  point_post_free_min: 299,
 }
 
 const form = reactive({ ...defaults })

@@ -130,8 +130,8 @@
                 </span>
               </button>
 
-              <p v-if="pointPostBelowMinimum" class="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
-                Punto Post solo está disponible en compras a partir de ${{ formatPrice(pointPostMin) }}.
+              <p v-if="!pointPostFreeUnlocked" class="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
+                📍 Punto Post es gratis desde ${{ formatPrice(pointPostFreeMin) }}; debajo se cobra la tarifa de Envía.
               </p>
 
               <p v-if="pointPostUnavailable" class="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
@@ -311,11 +311,11 @@ const checkoutLoading = ref(false)
 
 // Reglas de envío (fuente única: site_config.shipping vía useShipping).
 const {
-  pointPostMin,
+  pointPostFreeMin,
+  pointPostFreeUnlocked,
   freeShippingRemaining,
   freeShippingUnlocked,
   standardShippingCost: standardPrice,
-  pointPostBelowMinimum,
 } = useShipping()
 
 // La cotización de Envía.com solo se usa para enriquecer el estimado de entrega.
@@ -323,12 +323,7 @@ const quote = ref(null)
 const quoteLoading = ref(false)
 const resolvedLocation = ref(null)
 
-// Si el carrito baja del mínimo estando en Punto Post, forzar Envío Estándar
-watch(pointPostBelowMinimum, (below) => {
-  if (below && selectedMethod.value === 'pointPost') selectedMethod.value = 'standard'
-})
-
-// Los 2 métodos de envío (precios fijos; la ETA viene de la cotización si existe)
+// Los 2 métodos de envío (la ETA y la tarifa de Punto Post vienen de la cotización)
 const shippingMethods = computed(() => [
   {
     key: 'standard',
@@ -343,10 +338,11 @@ const shippingMethods = computed(() => [
     key: 'pointPost',
     label: 'Recoge cerca de ti',
     typeText: 'Punto de recolección cercano',
-    price: 0,
+    // Gratis desde point_post_free_min; debajo se cobra la tarifa de Envía.
+    price: pointPostFreeUnlocked.value ? 0 : (quote.value?.methods?.pointPost?.price || 0),
     // Disponibilidad según la cotización de Envía.com para el CP (si aún no
     // se cotiza, se muestra optimista y se confirma al escribir el CP).
-    available: !pointPostBelowMinimum.value && (quote.value ? quote.value.methods?.pointPost?.available !== false : true),
+    available: quote.value ? quote.value.methods?.pointPost?.available !== false : true,
     deliveryEstimate: quote.value?.methods?.pointPost?.deliveryEstimate || '1-5 días hábiles',
     deliveryDate: quote.value?.methods?.pointPost?.deliveryDate || null,
   },

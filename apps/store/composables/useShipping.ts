@@ -17,7 +17,7 @@ export function useShipping() {
 
   const freeShippingMin = computed(() => Number(site.shipping.free_shipping_min) || 799)
   const shippingFee = computed(() => Number(site.shipping.shipping_fee) || 99)
-  const pointPostMin = computed(() => Number(site.shipping.point_post_min) || 250)
+  const pointPostFreeMin = computed(() => Number(site.shipping.point_post_free_min) || 299)
 
   const subtotal = computed(() => cart.totalPrice)
 
@@ -25,17 +25,17 @@ export function useShipping() {
   const freeShippingUnlocked = computed(() => subtotal.value >= freeShippingMin.value)
   const freeShippingProgress = computed(() => Math.min(100, (subtotal.value / freeShippingMin.value) * 100))
   const standardShippingCost = computed(() => (freeShippingUnlocked.value ? 0 : shippingFee.value))
-  const pointPostBelowMinimum = computed(() => subtotal.value < pointPostMin.value)
+  const pointPostFreeUnlocked = computed(() => subtotal.value >= pointPostFreeMin.value)
 
   return {
     freeShippingMin,
     shippingFee,
-    pointPostMin,
+    pointPostFreeMin,
     subtotal,
     remainingForFreeShipping,
     freeShippingUnlocked,
     freeShippingProgress,
     standardShippingCost,
-    pointPostBelowMinimum,
+    pointPostFreeUnlocked,
   }
 }

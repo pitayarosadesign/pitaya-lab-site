@@ -123,13 +123,18 @@ export default defineEventHandler(async (event) => {
         .maybeSingle()
       const freeMin = typeof shipCfg?.value?.free_shipping_min === 'number' ? shipCfg.value.free_shipping_min : 799
       const shipFee = typeof shipCfg?.value?.shipping_fee === 'number' ? shipCfg.value.shipping_fee : 99
-      const pointPostMin = typeof shipCfg?.value?.point_post_min === 'number' ? shipCfg.value.point_post_min : 250
+      const pointPostFreeMin = typeof shipCfg?.value?.point_post_free_min === 'number' ? shipCfg.value.point_post_free_min : 299
 
       const isPickup = String(shippingMethod) === 'pointPost'
-      if (isPickup && subtotalMxn < pointPostMin) {
-        // Pickup por debajo del mínimo: cobrar envío estándar (la UI ya lo bloquea).
-        finalShippingCost = shipFee
-      } else if (!isPickup && subtotalMxn < freeMin) {
+      if (isPickup) {
+        // Punto Post: gratis desde point_post_free_min; debajo se cobra la
+        // tarifa cotizada por Envía que manda el cliente (shippingCost).
+        if (subtotalMxn >= pointPostFreeMin) {
+          finalShippingCost = 0
+        } else {
+          finalShippingCost = Math.max(0, Number(shippingCost) || 0)
+        }
+      } else if (subtotalMxn < freeMin) {
         finalShippingCost = shipFee
       }
     } catch (e) {

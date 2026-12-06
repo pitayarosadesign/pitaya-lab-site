@@ -345,7 +345,7 @@
               </p>
               <p class="flex items-center gap-2">
                 <span class="text-lg leading-none">📍</span>
-                <span><strong>Punto Post</strong> disponible desde <strong>${{ formatPrice(pointPostMin) }}</strong></span>
+                <span><strong>Punto Post</strong> gratis desde <strong>${{ formatPrice(pointPostFreeMin) }}</strong></span>
               </p>
               <p v-if="cart.hasItems && !freeShippingUnlocked" class="text-[13px] text-green-700">
                 Te faltan <strong>${{ formatPrice(remainingForFreeShipping) }}</strong> para envío gratis a domicilio.
@@ -738,7 +738,7 @@ import { badgeLabel, badgeClass } from '~/composables/useBadge'
 const route = useRoute()
 const supabase = useNuxtApp().$supabase
 const cart = useCartStore()
-const { freeShippingMin, pointPostMin, remainingForFreeShipping, freeShippingUnlocked } = useShipping()
+const { freeShippingMin, pointPostFreeMin, remainingForFreeShipping, freeShippingUnlocked } = useShipping()
 
 // Utilidades compartidas de fragancia (notas, experiencia).
 // Auto-importadas desde composables/useFragrance.ts:

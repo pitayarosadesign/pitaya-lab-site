@@ -203,7 +203,7 @@
           <div class="flex items-center justify-between mb-3">
             <span class="text-xs text-earth-400">Envío</span>
             <span class="text-xs font-semibold" :class="remainingForFreeShipping <= 0 ? 'text-green-600' : 'text-earth-500'">
-              {{ remainingForFreeShipping <= 0 ? 'Gratis' : 'desde $0 · se calcula al pagar' }}
+              {{ remainingForFreeShipping <= 0 ? 'Gratis' : `desde $${formatPrice(shippingFee)} · se calcula al pagar` }}
             </span>
           </div>
           <p v-if="deliveryConfig.enabled && deliveryEstimate" class="text-[12px] text-earth-500 mb-3">
@@ -320,6 +320,7 @@ const paymentProvider = 'stripe'
 const {
   remainingForFreeShipping,
   freeShippingProgress,
+  shippingFee,
   standardShippingCost: shippingCost,
 } = useShipping()
 
