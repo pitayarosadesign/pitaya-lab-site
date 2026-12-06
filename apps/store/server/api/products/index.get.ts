@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
 
     let query = supabase
       .from('products')
-      .select('*, product_categories(name, slug, prep_days_min, prep_days_max), product_images(url, alt_text, sort_order, is_primary), product_variants(id, name, image_url, fragrance_profile_id, price, is_active, fragrance_profiles(id, name, emoji, subtitle, slug, image_url, experience, notes, description))')
+      .select('*, product_categories(name, slug, prep_days_min, prep_days_max), product_images(url, alt_text, sort_order, is_primary), product_variants(id, name, sku, image_url, fragrance_profile_id, price, stock, is_active, fragrance_profiles(id, name, emoji, subtitle, slug, image_url, experience, notes, description))')
       .eq('is_active', true)
 
     // Sin canal explícito, la tienda pública muestra solo menudeo (directa).
@@ -148,6 +148,15 @@ export default defineEventHandler(async (event) => {
         })),
         fragrances,
         variantImageByFragrance,
+        isKit: kitStockMap.has(p.id),
+        variants: variants.map(v => ({
+          id: v.id,
+          name: v.name,
+          sku: v.sku || null,
+          price: v.price,
+          stock: v.stock,
+          isActive: v.is_active !== false,
+        })),
         stock: kitStockMap.has(p.id) ? kitStockMap.get(p.id).stock : p.stock,
         isFeatured: p.is_featured,
         badge: p.badge || null,

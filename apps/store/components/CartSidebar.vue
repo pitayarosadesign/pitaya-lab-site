@@ -493,17 +493,55 @@ function upsellFreeShip(p) {
 // ---------- Upsell: productos sugeridos ----------
 const suggestedProducts = ref([])
 
-// Cargar productos sugeridos (excluye los que ya están en el carrito)
+// ¿El producto tiene inventario disponible? Devuelve la variante a agregar
+// (o null si está agotado). Distingue kits (stock calculado por componentes),
+// productos con variantes (al menos una activa con stock > 0) y recuerdos
+// (fabricación bajo pedido, sin límite de stock).
+function pickSellable(product) {
+  const isRecuerdo = product.categorySlug === 'recuerdos'
+  const variants = Array.isArray(product.variants) ? product.variants : []
+
+  // Kits: el stock ya viene calculado a nivel producto (kitStockMap).
+  if (product.isKit) {
+    if (isRecuerdo) return { variant: null, stock: null }
+    const s = product.stock != null ? Number(product.stock) : null
+    return s != null && s > 0 ? { variant: null, stock: s } : null
+  }
+
+  // Producto con variantes: requiere al menos una variante activa con stock > 0.
+  if (variants.length) {
+    const available = variants.filter(v =>
+      v.isActive !== false && (isRecuerdo ? true : Number(v.stock) > 0)
+    )
+    if (!available.length) return null
+    const v = available[0]
+    return { variant: v, stock: isRecuerdo ? null : Number(v.stock) }
+  }
+
+  // Inventario directo (sin variantes).
+  const s = product.stock != null ? Number(product.stock) : null
+  if (isRecuerdo) return { variant: null, stock: null }
+  return s != null && s > 0 ? { variant: null, stock: s } : null
+}
+
+// Cargar productos sugeridos: excluye agotados y los ya agregados al carrito.
 async function loadSuggestedProducts() {
   try {
     const inCartIds = new Set(cart.items.map(i => String(i.id)))
     const inCartSlugs = new Set(cart.items.map(i => i.slug).filter(Boolean))
 
     const res = await $fetch('/api/products', {
-      query: { limit: 12 },
+      query: { limit: 100 },
     })
     const all = res?.products || []
-    const filtered = all.filter(p => !inCartIds.has(String(p.id)) && !inCartSlugs.has(p.slug))
+    const filtered = all
+      .filter(p => !inCartIds.has(String(p.id)) && !inCartSlugs.has(p.slug))
+      .map(p => {
+        const sell = pickSellable(p)
+        return sell ? { ...p, availableVariant: sell.variant, availableStock: sell.stock } : null
+      })
+      .filter(Boolean)
+
     suggestedProducts.value = filtered.slice(0, 4)
   } catch (e) {
     console.warn('No se pudieron cargar productos sugeridos:', e)
@@ -512,20 +550,20 @@ async function loadSuggestedProducts() {
 
 function addSuggestedToCart(product) {
   const isRecuerdo = product.categorySlug === 'recuerdos'
-  const stock = product.stock != null ? Number(product.stock) : null
-  // No permitir agregar un producto normal agotado desde las sugerencias.
-  if (!isRecuerdo && stock != null && stock <= 0) return
+  const v = product.availableVariant || null
 
   cart.addItem({
     id: String(product.id),
     slug: product.slug || '',
     name: product.name,
     subtitle: product.subtitle || '',
-    price: product.price,
+    // Precio de la variante disponible (si aplica); si no, el del producto.
+    price: v?.price != null ? Number(v.price) : Number(product.price),
     image: product.image || null,
-    variant: null,
+    variant: v ? { id: v.id, name: v.name } : null,
+    sku: v?.sku || product.sku || null,
     quantity: 1,
-    stock: isRecuerdo ? null : stock,
+    stock: isRecuerdo ? null : product.availableStock,
     backorder: isRecuerdo,
     weightKg: product.weightKg ?? null,
     lengthCm: product.lengthCm ?? null,
