@@ -44,9 +44,10 @@ export const defaultShippingBar = {
 // site_config.shipping. La cinta promocional usa `free_shipping_min` para el
 // token {monto}; el checkout/carrito/ficha usan estos mismos números.
 export const defaultShipping = {
-  free_shipping_min: 799, // envío estándar (domicilio) gratis a partir de este monto (MXN)
+  free_shipping_min: 699, // envío estándar (domicilio) gratis a partir de este monto (MXN)
   shipping_fee: 99,       // costo del envío estándar cuando no se alcanza el mínimo
-  point_post_free_min: 299, // Punto Post gratis desde este monto; debajo se cobra la tarifa de Envía
+  point_post_free_min: 299, // Punto Post gratis desde este monto; debajo se cobra la tarifa
+  point_post_price: 65,   // costo base de Punto Post cuando no se alcanza el mínimo
 }
 
 // Enlaces del menú superior (configurables en el admin vía site_config.nav_links).

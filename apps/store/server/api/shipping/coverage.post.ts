@@ -1,0 +1,113 @@
+/**
+ * POST /api/shipping/coverage
+ * ---------------------------
+ * Valida si un código postal tiene cobertura de Punto Post, sin cotizar el
+ * pedido completo. Cotiza únicamente el servicio Punto Post con un paquete
+ * mínimo para saber si Envía.com ofrece el servicio en ese destino.
+ *
+ * Usado por el mini-validador de C.P. del carrito (rápido y ligero).
+ */
+
+const ENVIA_SHIPPING_API = 'https://api.envia.com'
+const ENVIA_GEOCODES_API = 'https://geocodes.envia.com'
+
+// Bodega PITAYA LAB (Zapopan, Jalisco) — igual que en quote.post.ts
+const ORIGIN = {
+  name: 'Pitaya Lab',
+  phone: '3312345678',
+  street: 'Av. Mariano Otero',
+  number: 'S/N',
+  district: 'Mariano Otero',
+  city: 'Zapopan',
+  state: 'JA',
+  country: 'MX',
+  postalCode: '45236',
+  phone_code: 'MX',
+}
+
+function enviaHeaders(token: string) {
+  return {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+    'User-Agent': 'PitayaLab/1.0 (https://www.pitayalab.com.mx)',
+  }
+}
+
+// Resuelve CP -> { city, state } usando el Geocodes API de Envía.com
+async function resolveZipcode(zipcode: string, token: string) {
+  const res = await fetch(`${ENVIA_GEOCODES_API}/zipcode/MX/${encodeURIComponent(zipcode)}`, {
+    headers: enviaHeaders(token),
+  })
+  const json = await res.json()
+  const entry = Array.isArray(json) ? json[0] : json?.data?.[0]
+  if (!entry) return null
+  const stateCode = entry.state?.code?.['2digit'] || entry.state?.iso_code?.split('-')[1] || ''
+  return {
+    city: entry.locality || entry.regions?.region_2 || entry.state?.name || '',
+    state: stateCode,
+    country: entry.country?.code || 'MX',
+  }
+}
+
+export default defineEventHandler(async (event) => {
+  const config = useRuntimeConfig()
+  const token = config.enviaApiKey
+
+  if (!token) {
+    throw createError({ statusCode: 503, message: 'Envía.com no está configurado' })
+  }
+
+  const body = await readBody(event)
+  const postalCode = String(body?.postalCode || '').trim()
+
+  if (!/^\d{5}$/.test(postalCode)) {
+    throw createError({ statusCode: 400, message: 'Código postal inválido' })
+  }
+
+  const resolved = await resolveZipcode(postalCode, token)
+
+  const payload = {
+    origin: { ...ORIGIN, postalCode: config.shippingOriginZip || ORIGIN.postalCode },
+    destination: {
+      name: 'Cliente',
+      phone: '0000000000',
+      street: 'Por confirmar',
+      number: 'S/N',
+      district: resolved?.city || '',
+      city: resolved?.city || '',
+      state: resolved?.state || '',
+      country: 'MX',
+      postalCode,
+      phone_code: 'MX',
+    },
+    packages: [
+      {
+        type: 'box',
+        content: 'Producto Pitaya Lab',
+        amount: 1,
+        name: 'Paquete estándar',
+        declaredValue: 100,
+        lengthUnit: 'CM',
+        weightUnit: 'KG',
+        weight: 1,
+        dimensions: { length: 20, width: 20, height: 15 },
+      },
+    ],
+    settings: { currency: 'MXN' },
+  }
+
+  try {
+    const res = await fetch(`${ENVIA_SHIPPING_API}/ship/rate/`, {
+      method: 'POST',
+      headers: enviaHeaders(token),
+      body: JSON.stringify({ ...payload, shipment: { type: 1, import: 0, carrier: 'puntopost' } }),
+    })
+    const json = await res.json()
+    const rates = Array.isArray(json?.data) ? json.data : []
+    const hasPuntoPostCoverage = rates.some((r: any) => r.service === 'Send C2C')
+    return { postalCode, hasPuntoPostCoverage }
+  } catch (e) {
+    // Ante un fallo de red/Envía, no bloqueamos el carrito: se trata como sin cobertura.
+    return { postalCode, hasPuntoPostCoverage: false }
+  }
+})

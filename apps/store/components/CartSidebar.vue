@@ -33,37 +33,44 @@
 
       <!-- Contenido + Footer en flex col -->
       <div class="flex flex-col h-[calc(100%-73px)]">
-        <!-- 🚚 Barra de progreso para envío gratis -->
+        <!-- 🚚 Barra de progreso doble hito ($299 Punto / $699 domicilio) -->
         <div v-if="cart.hasItems" class="px-6 pt-4 pb-2">
-          <div v-if="remainingForFreeShipping > 0" class="bg-primary-50/70 rounded-xl p-3">
-            <div class="flex items-center justify-between mb-1.5">
-              <p v-if="remainingForFreeShipping <= 60" class="text-xs text-primary-700 font-medium">
-                🔥 <span>¡Ya casi! Te faltan <strong>${{ formatPrice(remainingForFreeShipping) }}</strong> para envío gratis</span>
-              </p>
-              <p v-else-if="freeShippingProgress > 0" class="text-xs text-primary-700 font-medium">
-                🚚 <span>Te faltan <strong>${{ formatPrice(remainingForFreeShipping) }}</strong> para envío gratis</span>
-              </p>
-              <p v-else class="text-xs text-primary-700 font-medium">
-                🚚 <span>Añade <strong>${{ formatPrice(remainingForFreeShipping) }}</strong> más y el envío es gratis</span>
-              </p>
-            </div>
-            <!-- Barra de progreso animada -->
-            <div class="w-full h-2 bg-primary-100 rounded-full overflow-hidden">
+          <div class="rounded-xl p-3" :class="freeShippingUnlocked ? 'bg-green-50' : 'bg-primary-50/70'">
+            <p class="text-xs font-medium leading-snug" :class="freeShippingUnlocked ? 'text-green-700' : 'text-primary-700'">
+              {{ progressTitle }}
+            </p>
+
+            <!-- Barra con dos hitos -->
+            <div class="relative mt-2.5 h-2">
+              <div class="absolute inset-0 bg-primary-100 rounded-full overflow-hidden">
+                <div
+                  class="h-full bg-gradient-to-r from-primary-400 to-primary-600 rounded-full transition-all duration-500"
+                  :style="{ width: homeProgress + '%' }"
+                ></div>
+              </div>
+              <!-- Hito $299 (Punto de entrega) -->
               <div
-                class="h-full bg-gradient-to-r from-primary-400 to-primary-600 rounded-full transition-all duration-500"
-                :class="remainingForFreeShipping <= 60 ? 'animate-pulse' : ''"
-                :style="{ width: freeShippingProgress + '%' }"
+                v-if="!noCoverage"
+                class="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 bg-white transition-colors"
+                :class="pointPostFreeUnlocked ? 'border-primary-600' : 'border-primary-200'"
+                :style="{ left: `calc(${pointMilestoneLeft}% - 6px)` }"
+                :title="`$${pointPostFreeMin} Punto de entrega`"
+              ></div>
+              <!-- Hito $699 (domicilio) -->
+              <div
+                class="absolute top-1/2 -translate-y-1/2 right-0 w-3 h-3 rounded-full border-2 transition-colors"
+                :class="freeShippingUnlocked ? 'border-primary-600 bg-primary-600' : 'border-primary-200 bg-white'"
+                :title="`$${freeShippingMin} a domicilio`"
               ></div>
             </div>
-            <p v-if="remainingForFreeShipping <= 60" class="text-[11px] text-primary-500 mt-1.5 font-medium">
-              Agrega 1 producto más y llévate el envío sin costo 🎁
-            </p>
-          </div>
-          <div v-else class="bg-green-50 rounded-xl p-3">
-            <p class="text-xs text-green-700 font-medium flex items-center gap-1.5">
-              <span>✅</span>
-              <span>¡Envío gratis garantizado!</span>
-            </p>
+
+            <div v-if="!noCoverage" class="flex items-center justify-between mt-1 text-[10px] font-medium text-primary-400">
+              <span>Punto ${{ pointPostFreeMin }}</span>
+              <span>Domicilio ${{ freeShippingMin }}</span>
+            </div>
+            <div v-else class="flex items-center justify-end mt-1 text-[10px] font-medium text-primary-400">
+              <span>Domicilio ${{ freeShippingMin }}</span>
+            </div>
           </div>
         </div>
 
@@ -163,6 +170,9 @@
                     {{ sug.name }}
                   </NuxtLink>
                   <p class="text-sm font-bold text-earth-900">${{ formatPrice(sug.price) }}</p>
+                  <span v-if="upsellFreeShip(sug)" class="inline-flex items-center gap-1 mt-0.5 text-[10px] font-bold text-green-700 bg-green-50 border border-green-200 rounded-full px-1.5 py-0.5">
+                    + Envío gratis en punto
+                  </span>
                 </div>
                 <button
                   @click="addSuggestedToCart(sug)"
@@ -195,15 +205,55 @@
 
         <!-- Footer con total y checkout (STICKY - siempre visible) -->
         <div v-if="cart.hasItems" class="border-t border-earth-100 px-4 sm:px-6 py-4 bg-white flex-shrink-0 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
-          <!-- ✅ Subtotal + envío (siempre visible, sin cobrar flat sorpresa) -->
+          <!-- ✅ Subtotal -->
           <div class="flex items-center justify-between mb-1">
             <span class="text-sm font-medium text-earth-500">Subtotal</span>
             <span class="text-lg font-bold text-earth-900">${{ cart.formattedTotal }}</span>
           </div>
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs text-earth-400">Envío</span>
-            <span class="text-xs font-semibold" :class="remainingForFreeShipping <= 0 ? 'text-green-600' : 'text-earth-500'">
-              {{ remainingForFreeShipping <= 0 ? 'Gratis' : `desde $${formatPrice(shippingFee)} · se calcula al pagar` }}
+
+          <!-- 📍 Mini-validador de C.P. (cobertura PuntoPost) -->
+          <div class="mb-2">
+            <template v-if="showCpInput">
+              <label for="cart-cp" class="block text-[11px] text-earth-400 mb-1">
+                📍 Verifica cobertura PuntoPost (${{ pointPostFreeMin }} envío gratis):
+              </label>
+              <div class="flex items-center gap-2">
+                <input
+                  id="cart-cp"
+                  v-model="cpInput"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="5"
+                  placeholder="Ej. 45070"
+                  class="w-28 px-3 py-1.5 rounded-lg border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm text-earth-800 font-mono transition-all"
+                />
+                <span v-if="cpValidating" class="inline-flex items-center gap-1 text-[11px] text-primary-500">
+                  <svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                  </svg>
+                  Validando…
+                </span>
+              </div>
+            </template>
+            <template v-else>
+              <div class="flex items-center justify-between text-[11px] text-earth-500">
+                <span>
+                  📍 C.P. <strong class="text-earth-800">{{ shippingPostalCode }}</strong>
+                  ·
+                  <span :class="shippingCoverage ? 'text-green-600' : 'text-earth-500'">{{ cpCoverageLabel }}</span>
+                </span>
+                <button @click="changeCp" class="text-primary-600 hover:text-primary-700 font-medium ml-2 flex-shrink-0">Cambiar</button>
+              </div>
+            </template>
+          </div>
+
+          <!-- 🚚 Envío dinámico -->
+          <div class="flex items-start justify-between mb-3">
+            <span class="text-xs text-earth-400 pt-0.5">Envío</span>
+            <span class="text-right">
+              <span class="text-xs font-semibold block" :class="shippingLine.green ? 'text-green-600' : 'text-earth-500'">{{ shippingLine.main }}</span>
+              <span v-if="shippingLine.sub" class="text-[11px] text-earth-400 block">{{ shippingLine.sub }}</span>
             </span>
           </div>
           <p v-if="deliveryConfig.enabled && deliveryEstimate" class="text-[12px] text-earth-500 mb-3">
@@ -318,11 +368,122 @@ const paymentProvider = 'stripe'
 
 // Reglas de envío (fuente única: site_config.shipping vía useShipping).
 const {
-  remainingForFreeShipping,
-  freeShippingProgress,
+  freeShippingMin,
   shippingFee,
-  standardShippingCost: shippingCost,
+  pointPostFreeMin,
+  pointPostPrice,
+  subtotal,
+  pointPostFreeUnlocked,
+  freeShippingUnlocked,
 } = useShipping()
+
+// 📍 Contexto de C.P. compartido con el checkout (persistido en localStorage).
+const shippingCtx = useShippingContext()
+const shippingPostalCode = computed(() => shippingCtx.postalCode.value)
+const shippingCoverage = computed(() => shippingCtx.hasPuntoPostCoverage.value)
+
+// ---------- Mini-validador de C.P. ----------
+const cpInput = ref('')
+const cpValidating = ref(false)
+const cpChecked = ref(false)
+const cpEditing = ref(false)
+let cpTimer = null
+
+const showCpInput = computed(() => !cpChecked.value || cpEditing.value)
+const cpCoverageLabel = computed(() =>
+  shippingCoverage.value ? 'Con cobertura PuntoPost' : 'Sin cobertura PuntoPost'
+)
+
+async function validateCp() {
+  const cp = cpInput.value.replace(/\D/g, '').slice(0, 5)
+  cpInput.value = cp
+  if (cp.length !== 5) return
+  cpValidating.value = true
+  cpChecked.value = false
+  shippingCtx.setContext(cp, null)
+  try {
+    const res = await $fetch('/api/shipping/coverage', { method: 'POST', body: { postalCode: cp } })
+    shippingCtx.setContext(cp, !!res?.hasPuntoPostCoverage)
+  } catch (e) {
+    // Fallo de red/Envía: se trata como sin cobertura, sin bloquear el carrito.
+    shippingCtx.setContext(cp, false)
+  } finally {
+    cpValidating.value = false
+    cpChecked.value = true
+    cpEditing.value = false
+  }
+}
+
+function changeCp() {
+  cpEditing.value = true
+  cpChecked.value = false
+}
+
+watch(cpInput, (v) => {
+  const cp = v.replace(/\D/g, '').slice(0, 5)
+  if (cp !== v) cpInput.value = cp
+  if (cpTimer) clearTimeout(cpTimer)
+  if (cp.length === 5) {
+    if (cp !== shippingPostalCode.value) cpChecked.value = false
+    cpTimer = setTimeout(validateCp, 350)
+  } else {
+    cpChecked.value = false
+  }
+})
+
+// ---------- Barra de progreso doble hito ($299 / $699) ----------
+const noCoverage = computed(() => shippingCoverage.value === false)
+const homeProgress = computed(() => Math.min(100, (subtotal.value / freeShippingMin.value) * 100))
+const pointMilestoneLeft = computed(() => Math.min(100, (pointPostFreeMin.value / freeShippingMin.value) * 100))
+
+const progressTitle = computed(() => {
+  const s = subtotal.value
+  const home = freeShippingMin.value
+  const point = pointPostFreeMin.value
+  const cov = shippingCoverage.value
+  const fmt = (n) => formatPrice(n)
+
+  if (s >= home) return '✅ ¡Envío gratis garantizado!'
+  const homeGap = fmt(home - s)
+
+  if (cov == null) {
+    if (s < point) return `🚚 ¡Te faltan $${fmt(point - s)} para envío GRATIS en Punto de Entrega! (sujeto a cobertura de C.P.)`
+    return `🎉 ¡Desbloqueaste envío GRATIS en Punto de Entrega! (según C.P.) · Agrega $${homeGap} para envío gratis a domicilio.`
+  }
+  if (cov === true) {
+    if (s < point) return `🚚 ¡Te faltan $${fmt(point - s)} para envío GRATIS en PuntoPost (C.P. ${shippingPostalCode.value})!`
+    return `🎉 ¡Tienes envío GRATIS en PuntoPost! Agrega $${homeGap} más para envío gratis a domicilio.`
+  }
+  return `🚚 ¡Te faltan $${homeGap} para envío GRATIS a domicilio!`
+})
+
+// ---------- Línea dinámica de Envío ----------
+const shippingLine = computed(() => {
+  const s = subtotal.value
+  const home = freeShippingMin.value
+  const point = pointPostFreeMin.value
+  const cov = shippingCoverage.value
+  const pp = pointPostPrice.value
+  const homeFee = shippingFee.value
+  const fmt = (n) => formatPrice(n)
+
+  if (s >= home) return { main: 'Gratis', sub: '', green: true }
+  if (cov == null) {
+    if (s < point) return { main: `Desde $${fmt(pp)} · según cobertura de C.P.`, sub: '', green: false }
+    return { main: `Gratis en Punto (según C.P.) · $${fmt(homeFee)} domicilio`, sub: '', green: false }
+  }
+  if (cov === true) {
+    if (s < point) return { main: `$${fmt(pp)} (PuntoPost) · $${fmt(homeFee)} (Domicilio)`, sub: '', green: false }
+    return { main: 'Gratis (PuntoPost)', sub: `o $${fmt(homeFee)} a domicilio`, green: true }
+  }
+  return { main: `$${fmt(homeFee)} (Domicilio)`, sub: '', green: false }
+})
+
+// ---------- Badge de upsell "envío gratis en punto" ----------
+const pointGap = computed(() => Math.max(0, pointPostFreeMin.value - subtotal.value))
+function upsellFreeShip(p) {
+  return pointGap.value > 0 && shippingCoverage.value !== false && Number(p.price) >= pointGap.value
+}
 
 // Stripe es el único método de pago activo (Mercado Pago fue descontinuado)
 // Este espacio se deja disponible por si en el futuro se rehabilita la carga
@@ -420,6 +581,12 @@ onMounted(() => {
   isMounted.value = true
   loadDeliveryConfigFromDB()
   loadSuggestedProducts()
+
+  // Rehidratar C.P. desde el contexto persistido (si ya se validó antes)
+  if (shippingPostalCode.value) {
+    cpInput.value = shippingPostalCode.value
+    cpChecked.value = shippingCoverage.value !== null
+  }
 })
 
 // Refrescar sugerencias cuando se abre el carrito o cambia el contenido

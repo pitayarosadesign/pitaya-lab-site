@@ -293,6 +293,7 @@ usePageSeo('/checkout', {
 })
 
 const cart = useCartStore()
+const shippingCtx = useShippingContext()
 
 const form = reactive({
   name: '',
@@ -496,6 +497,14 @@ function formatDate(dateStr) {
 
 onMounted(() => {
   cart.init()
+
+  // 📍 Prefill C.P. y método de envío desde el contexto validado en el carrito
+  if (shippingCtx.postalCode.value) {
+    form.postalCode = shippingCtx.postalCode.value
+  }
+  if (shippingCtx.hasPuntoPostCoverage.value === true) {
+    selectedMethod.value = 'pointPost'
+  }
 
   // 📊 Facebook Pixel - InitiateCheckout (content_ids = id del catálogo de Meta)
   trackFbEvent(

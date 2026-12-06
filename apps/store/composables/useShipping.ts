@@ -15,9 +15,10 @@ export function useShipping() {
   // Asegura que la config esté cargada (el store deduplica la consulta).
   site.fetchConfig()
 
-  const freeShippingMin = computed(() => Number(site.shipping.free_shipping_min) || 799)
+  const freeShippingMin = computed(() => Number(site.shipping.free_shipping_min) || 699)
   const shippingFee = computed(() => Number(site.shipping.shipping_fee) || 99)
   const pointPostFreeMin = computed(() => Number(site.shipping.point_post_free_min) || 299)
+  const pointPostPrice = computed(() => Number(site.shipping.point_post_price) || 65)
 
   const subtotal = computed(() => cart.totalPrice)
 
@@ -31,6 +32,7 @@ export function useShipping() {
     freeShippingMin,
     shippingFee,
     pointPostFreeMin,
+    pointPostPrice,
     subtotal,
     remainingForFreeShipping,
     freeShippingUnlocked,

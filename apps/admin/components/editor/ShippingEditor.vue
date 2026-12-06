@@ -9,7 +9,7 @@
     </div>
 
     <div class="p-6 space-y-5">
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">Envío gratis a domicilio desde ($)</label>
           <input
@@ -40,6 +40,16 @@
             class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm font-mono"
           />
         </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Costo de Punto Post ($)</label>
+          <input
+            v-model.number="form.point_post_price"
+            type="number"
+            min="0"
+            step="1"
+            class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm font-mono"
+          />
+        </div>
       </div>
 
       <div class="flex items-center justify-end pt-2 border-t border-gray-100">
@@ -60,9 +70,10 @@ const supabase = useSupabase()
 const saving = ref(false)
 
 const defaults = {
-  free_shipping_min: 799,
+  free_shipping_min: 699,
   shipping_fee: 99,
   point_post_free_min: 299,
+  point_post_price: 65,
 }
 
 const form = reactive({ ...defaults })
