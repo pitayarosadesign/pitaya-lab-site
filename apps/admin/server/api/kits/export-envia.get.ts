@@ -1,15 +1,12 @@
 import { createClient } from '@supabase/supabase-js'
-
-function csvField(v: any): string {
-  const s = String(v ?? '')
-  return '"' + s.replace(/"/g, '""') + '"'
-}
+import { buildXlsx } from '../../utils/xlsx'
 
 /**
  * GET /api/kits/export-envia
- * Descarga la plantilla masiva de Envía Fulfillment para "Agregar kit".
- * Columnas: Kit | Bundle Sku | Producto | SKU del producto | Cantidad
- * (una fila por componente-variante; nombre y SKU del kit repetidos).
+ * Descarga la plantilla masiva de Envía Fulfillment para "Agregar kit" (.xlsx).
+ * Columnas: Bundle SKU* | Bundle Name | Product SKU* | Product Quantity
+ * - El SKU y nombre del kit van solo en la primera fila del kit (resto en blanco).
+ * - Product SKU* usa el SKU de la variante componente.
  */
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
@@ -25,8 +22,8 @@ export default defineEventHandler(async (event) => {
 
   const varById = new Map((variants || []).map((v: any) => [v.id, v]))
 
-  const rows: string[] = [
-    [csvField('Kit'), csvField('Bundle Sku'), csvField('Producto'), csvField('SKU del producto'), csvField('Cantidad')].join(','),
+  const rows: (string | number)[][] = [
+    ['Bundle SKU*', 'Bundle Name', 'Product SKU*', 'Product Quantity'],
   ]
 
   for (const kit of kits || []) {
@@ -34,23 +31,23 @@ export default defineEventHandler(async (event) => {
       .filter((i: any) => i.kit_product_id === kit.id)
       .sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0))
 
-    for (const it of its) {
+    its.forEach((it: any, idx: number) => {
       const v = varById.get(it.component_variant_id)
       rows.push([
-        csvField(kit.name),
-        csvField(kit.sku),
-        csvField(v?.name || ''),
-        csvField(v?.sku || ''),
-        csvField(it.quantity),
-      ].join(','))
-    }
+        idx === 0 ? String(kit.sku) : '',
+        idx === 0 ? String(kit.name) : '',
+        String(v?.sku || ''),
+        Number(it.quantity) || 1,
+      ])
+    })
   }
 
+  const buffer = buildXlsx(rows)
+
   setResponseHeaders(event, {
-    'Content-Type': 'text/csv; charset=utf-8',
-    'Content-Disposition': 'attachment; filename="kits-envia.csv"',
+    'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition': 'attachment; filename="kits-envia.xlsx"',
   })
 
-  // BOM para que Excel detecte UTF-8 (acentos correctos).
-  return '\uFEFF' + rows.join('\r\n')
+  return buffer
 })

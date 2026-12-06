@@ -122,7 +122,7 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - Un kit es un `products` con `is_kit = true`, SKU propio y una variante espejo (mismo SKU). Se vende como producto normal en la tienda.
 - Componentes: tabla `kit_items(kit_product_id, component_variant_id, quantity, sort_order)` (migraciones `044_kit_items.sql` + `045_kit_items_variant.sql`). Cada componente es una VARIANTE (SKU específico, ej. 250 ml), no un producto genérico.
 - Disponibilidad = `min(floor(stock_componente / cantidad))` entre componentes. Helper: `apps/store/server/utils/kitStock.ts` (`getKitStockMap`), aplicado en `products/index.get.ts`, `products/[slug].get.ts` y `checkout/create.post.ts`.
-- Envía crea el kit desde su panel: Inventario → "Agregar kit" (manual o masivo). El SKU del kit lo CREA Envía (no requiere SKU previo) y debe coincidir con el de nuestro admin. Export para carga masiva: `apps/admin/server/api/kits/export-envia.get.ts` (columnas Kit | Bundle Sku | Producto | SKU del producto | Cantidad).
+- Envía crea el kit desde su panel: Inventario → "Agregar kit" (manual o masivo). El SKU del kit lo CREA Envía (no requiere SKU previo) y debe coincidir con el de nuestro admin. Export `.xlsx` para carga masiva: `apps/admin/server/api/kits/export-envia.get.ts` (columnas `Bundle SKU* | Bundle Name | Product SKU* | Product Quantity`; SKU y nombre del kit solo en la primera fila de cada kit). Generador nativo sin deps: `apps/admin/server/utils/xlsx.ts`.
 - Gestión: admin → **Kits** (`apps/admin/pages/kits/index.vue` + `apps/admin/server/api/kits/*`). Crear/editar/eliminar/registrar sin tocar código.
 - IMPORTANTE: aplicar las migraciones 044 y 045 en Supabase antes de usar kits (el helper del store es resiliente y no rompe si la tabla no existe).
 
