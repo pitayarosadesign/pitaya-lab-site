@@ -141,21 +141,21 @@
               {{ product.subtitle }}
             </p>
 
-            <!-- Precio: si hay rango de precios entre variantes, se muestra "desde" el menor -->
-            <div class="flex items-baseline gap-3 mb-6 flex-wrap">
-              <span class="text-3xl font-bold text-earth-900">
-                <template v-if="hasVariantPriceRange">Desde ${{ formatPrice(minVariantPrice) }}</template>
-                <template v-else>${{ formatPrice(activePrice) }}</template>
-              </span>
-              <span v-if="activeCompareAtPrice" class="text-lg text-earth-400 line-through">${{ formatPrice(activeCompareAtPrice) }}</span>
-              <span v-if="activeDiscountPercent > 0" class="bg-green-100 text-green-700 text-xs font-semibold px-2.5 py-1 rounded-full">
-                -{{ activeDiscountPercent }}%
-              </span>
+            <!-- Precio: refleja la variante seleccionada; "desde" solo como nota si hay rango -->
+            <div class="mb-6">
+              <div class="flex items-baseline gap-3 flex-wrap">
+                <span class="text-3xl font-bold text-earth-900">
+                  ${{ formatPrice(activePrice) }}
+                </span>
+                <span v-if="activeCompareAtPrice" class="text-lg text-earth-400 line-through">${{ formatPrice(activeCompareAtPrice) }}</span>
+                <span v-if="activeDiscountPercent > 0" class="bg-green-100 text-green-700 text-xs font-semibold px-2.5 py-1 rounded-full">
+                  -{{ activeDiscountPercent }}%
+                </span>
+              </div>
+              <p v-if="hasVariantPriceRange" class="text-sm text-earth-500 mt-1">
+                Desde ${{ formatPrice(minVariantPrice) }}
+              </p>
             </div>
-            <!-- Precio exacto de la selección cuando difiere del "desde" -->
-            <p v-if="hasVariantPriceRange && selectedVariant?.price != null && Number(selectedVariant.price) !== minVariantPrice" class="text-sm text-earth-500 -mt-4 mb-6">
-              Tu selección: <span class="font-semibold text-earth-700">${{ formatPrice(activePrice) }}</span>
-            </p>
 
             <!-- Descripción -->
             <p class="text-earth-600 leading-relaxed mb-6">
@@ -274,7 +274,6 @@
                   <!-- Información del aroma -->
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center flex-wrap gap-1.5 mb-1">
-                      <span v-if="selectedFragrance.emoji" class="text-lg leading-none">{{ selectedFragrance.emoji }}</span>
                       <p class="text-base font-serif font-bold text-earth-900 truncate">{{ selectedFragrance.name }}</p>
                       <span
                         v-if="selectedFragrance.family"
@@ -717,6 +716,8 @@
               :amazon-link="rp.amazonLink"
               :product-slug="rp.slug"
               :price="rp.price"
+              :price-from="rp.priceFrom"
+              :has-price-range="rp.hasPriceRange"
               :product-id="rp.id"
               :badge="rp.badge"
               :is-featured="rp.isFeatured"

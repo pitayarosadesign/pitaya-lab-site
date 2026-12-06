@@ -70,10 +70,9 @@
           <span
             v-for="frag in fragrances.slice(0, 4)"
             :key="frag.id"
-            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-50 text-primary-700 text-[11px] font-medium border border-primary-100"
+            class="inline-flex items-center px-2 py-0.5 rounded-full bg-primary-50 text-primary-700 text-[11px] font-medium border border-primary-100"
             :title="frag.name"
           >
-            <span class="text-xs leading-none">{{ frag.emoji }}</span>
             {{ frag.name }}
           </span>
           <span
@@ -88,9 +87,11 @@
       <!-- PRECIO -->
       <div class="mb-4" itemprop="offers" itemscope itemtype="https://schema.org/Offer">
         <p class="text-xl font-bold text-earth-900">
-          ${{ formatPrice(price) }} <span class="text-sm font-normal text-earth-400">MXN</span>
+          <template v-if="hasPriceRange && priceFrom != null">Desde ${{ formatPrice(priceFrom) }}</template>
+          <template v-else>${{ formatPrice(price) }}</template>
+          <span class="text-sm font-normal text-earth-400">MXN</span>
         </p>
-        <meta itemprop="price" :content="String(price)" />
+        <meta itemprop="price" :content="String(hasPriceRange && priceFrom != null ? priceFrom : price)" />
         <meta itemprop="priceCurrency" content="MXN" />
         <meta itemprop="availability" :content="isSoldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock'" />
       </div>
@@ -205,6 +206,16 @@ const props = defineProps({
   price: {
     type: Number,
     default: 0
+  },
+  // Precio mínimo entre variantes (para mostrar "Desde $mín")
+  priceFrom: {
+    type: Number,
+    default: null
+  },
+  // true si las variantes tienen precios distintos (justifica "Desde")
+  hasPriceRange: {
+    type: Boolean,
+    default: false
   },
   fragrances: {
     type: Array,

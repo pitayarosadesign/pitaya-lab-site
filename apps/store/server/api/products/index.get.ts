@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
 
     let query = supabase
       .from('products')
-      .select('*, product_categories(name, slug, prep_days_min, prep_days_max), product_images(url, alt_text, sort_order, is_primary), product_variants(id, name, image_url, fragrance_profile_id, fragrance_profiles(id, name, emoji, subtitle, slug, image_url, experience, notes, description))')
+      .select('*, product_categories(name, slug, prep_days_min, prep_days_max), product_images(url, alt_text, sort_order, is_primary), product_variants(id, name, image_url, fragrance_profile_id, price, is_active, fragrance_profiles(id, name, emoji, subtitle, slug, image_url, experience, notes, description))')
       .eq('is_active', true)
 
     // Sin canal explícito, la tienda pública muestra solo menudeo (directa).
@@ -74,6 +74,15 @@ export default defineEventHandler(async (event) => {
 
       // Fragancias disponibles del producto (desde sus variantes vinculadas a perfiles aromáticos)
       const variants = p.product_variants || []
+
+      // Rango de precios entre variantes activas (para mostrar "Desde $mín")
+      const pricedVariants = variants
+        .filter(v => v.is_active !== false && v.price != null)
+        .map(v => Number(v.price))
+        .filter(n => Number.isFinite(n) && n >= 0)
+      const priceFrom = pricedVariants.length ? Math.min(...pricedVariants) : (Number(p.price) || 0)
+      const hasPriceRange = new Set(pricedVariants).size > 1
+
       const fragrances = variants
         .filter(v => v.fragrance_profiles)
         .map(v => ({
@@ -107,6 +116,8 @@ export default defineEventHandler(async (event) => {
         description: p.description,
         longDescription: p.long_description,
         price: p.price,
+        priceFrom,
+        hasPriceRange,
         compareAtPrice: p.compare_at_price,
         category: p.product_categories?.name || '',
         categorySlug: p.product_categories?.slug || '',

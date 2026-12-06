@@ -261,6 +261,8 @@
               :amazon-link="product.amazonLink"
               :product-slug="product.slug"
               :price="product.price"
+              :price-from="product.priceFrom"
+              :has-price-range="product.hasPriceRange"
               :product-id="product.id"
               :fragrances="product.fragrances"
               :badge="product.badge"

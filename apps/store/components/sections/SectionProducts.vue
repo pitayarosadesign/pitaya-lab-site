@@ -21,6 +21,8 @@
           :amazon-link="product.amazonLink"
           :product-slug="product.slug || product.id"
           :price="product.price"
+          :price-from="product.priceFrom"
+          :has-price-range="product.hasPriceRange"
           :product-id="product.id"
           :badge="product.badge"
           :is-featured="product.isFeatured"
@@ -101,7 +103,7 @@ async function loadProducts() {
     // Catálogo visible: menudeo + eventos/recuerdos, solo activos.
     let query = supabase
       .from('products')
-      .select('*, product_categories(name, slug), product_images(url, is_primary, sort_order)')
+      .select('*, product_categories(name, slug), product_images(url, is_primary, sort_order), product_variants(id, price, is_active)')
       .in('sales_channel', ['directa', 'evento'])
       .eq('is_active', true)
 
@@ -122,6 +124,14 @@ async function loadProducts() {
     // Ordenar según la selección manual (Supabase `.in()` no garantiza el orden).
     let list = (data || []).map(p => {
       const primaryImg = p.product_images?.find(img => img.is_primary) || p.product_images?.[0]
+
+      const pricedVariants = (p.product_variants || [])
+        .filter(v => v.is_active !== false && v.price != null)
+        .map(v => Number(v.price))
+        .filter(n => Number.isFinite(n) && n >= 0)
+      const priceFrom = pricedVariants.length ? Math.min(...pricedVariants) : (Number(p.price) || 0)
+      const hasPriceRange = new Set(pricedVariants).size > 1
+
       return {
         id: p.slug || p.id,
         dbId: p.id,
@@ -130,6 +140,8 @@ async function loadProducts() {
         subtitle: p.subtitle || '',
         description: p.description || '',
         price: p.price || 0,
+        priceFrom,
+        hasPriceRange,
         image: primaryImg?.url || null,
         amazonLink: p.amazon_link || 'https://www.amazon.com.mx/stores/PitayaLab/page/9A7C33BA-7EBF-41E8-9F0F-FEE7FE78A329',
         category: p.product_categories?.name || '',
