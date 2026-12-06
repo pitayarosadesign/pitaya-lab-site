@@ -33,6 +33,10 @@ export default defineEventHandler(async (event) => {
     const primaryImage = images.find(img => img.is_primary) || images[0]
     const variants = product.product_variants || []
 
+    // Stock de kit virtual (calculado desde sus componentes).
+    const kitStock = (await getKitStockMap(supabase, [product.id])).get(product.id)
+    const isKit = !!kitStock
+
     return {
       product: {
         id: product.id,
@@ -67,7 +71,7 @@ export default defineEventHandler(async (event) => {
             colorHex: v.color_hex,
             price: v.price,
             compareAtPrice: v.compare_at_price,
-            stock: v.stock,
+            stock: isKit ? kitStock.stock : v.stock,
             isActive: v.is_active,
             // Campos del modelo flexible de variantes (dimensiones)
             optionType1: v.option_type_1 || null,
@@ -88,7 +92,7 @@ export default defineEventHandler(async (event) => {
             } : null,
           }
         }),
-        stock: product.stock,
+        stock: isKit ? kitStock.stock : product.stock,
         trackInventory: product.track_inventory,
         allowBackorder: product.allow_backorder,
         isFeatured: product.is_featured,

@@ -130,6 +130,7 @@ const navGroups = [
       { label: 'Todos los productos', to: '/products' },
       { label: 'Categorías', to: '/categories' },
       { label: 'Aromas', to: '/aromas' },
+      { label: 'Kits', to: '/kits' },
       { label: 'Inventario', to: '/inventory' },
     ],
   },

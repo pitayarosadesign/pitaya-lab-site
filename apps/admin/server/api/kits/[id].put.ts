@@ -1,0 +1,42 @@
+import { createClient } from '@supabase/supabase-js'
+
+export default defineEventHandler(async (event) => {
+  const config = useRuntimeConfig()
+  const id = getRouterParam(event, 'id')
+  const body = await readBody(event)
+  const supabaseAdmin = createClient(config.public.supabaseUrl, config.supabaseServiceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+
+  const name = String(body.name || '').trim()
+  if (!name) throw createError({ statusCode: 400, message: 'El nombre es obligatorio' })
+
+  const patch: Record<string, any> = {
+    name,
+    subtitle: body.subtitle || null,
+    description: body.description || null,
+    price: Number(body.price) || 0,
+  }
+  if (body.sku) patch.sku = String(body.sku).trim().toUpperCase()
+
+  const { error } = await supabaseAdmin.from('products').update(patch).eq('id', id).eq('is_kit', true)
+  if (error) throw createError({ statusCode: 500, message: error.message })
+
+  // Reemplazar componentes (borrar y volver a insertar).
+  await supabaseAdmin.from('kit_items').delete().eq('kit_product_id', id)
+  const components = Array.isArray(body.components)
+    ? body.components.filter((c: any) => c?.component_product_id)
+    : []
+  if (components.length) {
+    const rows = components.map((c: any, i: number) => ({
+      kit_product_id: id,
+      component_product_id: c.component_product_id,
+      quantity: Math.max(1, Number(c.quantity) || 1),
+      sort_order: i,
+    }))
+    const { error: kerr } = await supabaseAdmin.from('kit_items').insert(rows)
+    if (kerr) throw createError({ statusCode: 500, message: kerr.message })
+  }
+
+  return { success: true }
+})

@@ -116,3 +116,18 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - Alinear 3 SKUs con Envía: `BR-KIYO225`, `AC-SANT15`, `BR-PALO225` (no sincronizan stock ni se crean órdenes hasta coincidir).
 - Implementar `onOrderUpdate`/`onOrderDelete` cuando llegue el primer payload real (primera venta).
 - Envía.com **tracking** (guías de paquetería) es OTRO producto distinto: endpoint `POST /api/shipping/envia-webhook` (`apps/store/server/api/shipping/envia-webhook.post.ts`).
+
+## Kits virtuales (bundles por disponibilidad)
+
+- Un kit es un `products` con `is_kit = true`, SKU propio y una variante espejo (mismo SKU). Se vende como producto normal en la tienda.
+- Componentes: tabla `kit_items(kit_product_id, component_product_id, quantity, sort_order)` (migración `044_kit_items.sql`).
+- Disponibilidad = `min(floor(stock_componente / cantidad))` entre componentes. Helper: `apps/store/server/utils/kitStock.ts` (`getKitStockMap`), aplicado en `products/index.get.ts`, `products/[slug].get.ts` y `checkout/create.post.ts`.
+- Envía registra el kit con su SKU y lo ENSAMBLA (kitting nativo). Registrar: admin → Kits → "Registrar en Envía" (`apps/admin/server/api/kits/register-envia.post.ts` → `createEnviaFulfillmentProduct`).
+- Gestión: admin → **Kits** (`apps/admin/pages/kits/index.vue` + `apps/admin/server/api/kits/*`). Crear/editar/eliminar/registrar sin tocar código.
+- IMPORTANTE: la migración 044 debe aplicarse en Supabase antes de usar kits (el helper del store es resiliente y no rompe si la tabla no existe).
+
+## Reglas de envío (site_config.shipping)
+
+- Claves: `free_shipping_min` (799, domicilio gratis), `shipping_fee` (99, estándar), `point_post_free_min` (299, Punto Post gratis desde este monto).
+- Punto Post: disponible a cualquier monto (sujeto a cobertura CP), cobra la tarifa cotizada por Envía y es gratis solo desde `point_post_free_min`.
+- Configurable en **Admin → Editor del Sitio → Globales → Envíos** (`ShippingEditor.vue`). La leyenda del carrito usa `shipping_fee` como "desde $X".

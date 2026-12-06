@@ -64,6 +64,9 @@ export default defineEventHandler(async (event) => {
 
     if (error) throw error
 
+    // Stock de kits virtuales (calculado desde sus componentes).
+    const kitStockMap = await getKitStockMap(supabase, (products || []).map(p => p.id))
+
     // Formatear respuesta
     const formatted = (products || []).map(p => {
       const images = p.product_images || []
@@ -115,7 +118,7 @@ export default defineEventHandler(async (event) => {
         })),
         fragrances,
         variantImageByFragrance,
-        stock: p.stock,
+        stock: kitStockMap.has(p.id) ? kitStockMap.get(p.id).stock : p.stock,
         isFeatured: p.is_featured,
         badge: p.badge || null,
         prepDaysMin: p.prep_days_min ?? p.product_categories?.prep_days_min ?? null,
