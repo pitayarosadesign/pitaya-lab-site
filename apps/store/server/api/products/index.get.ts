@@ -119,6 +119,7 @@ export default defineEventHandler(async (event) => {
         priceFrom,
         hasPriceRange,
         compareAtPrice: p.compare_at_price,
+        isSeasonal: p.is_seasonal,
         category: p.product_categories?.name || '',
         categorySlug: p.product_categories?.slug || '',
         image: primaryImage?.url || null,

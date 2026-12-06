@@ -475,6 +475,15 @@
             <option :value="true">🟢 Activo (visible)</option>
             <option :value="false">🔴 Borrador (oculto)</option>
           </select>
+          <button
+            type="button"
+            @click="form.is_seasonal = !form.is_seasonal"
+            class="flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm font-medium transition-all"
+            :class="form.is_seasonal ? 'bg-red-50 border-red-200 text-red-700' : 'border-gray-200 text-gray-500 hover:border-gray-300'"
+          >
+            <span :class="form.is_seasonal ? '' : 'opacity-30'">🎀</span>
+            {{ form.is_seasonal ? 'De temporada' : 'Marcar temporada' }}
+          </button>
         </div>
         <NuxtLink to="/products" class="px-6 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:text-gray-800 transition-colors">Cancelar</NuxtLink>
         <button type="submit" class="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-medium transition-colors">Guardar Producto</button>
@@ -585,6 +594,7 @@ const form = reactive({
   category: '',
   sales_channel: 'directa',
   is_active: true,
+  is_seasonal: false,
   badge: '',
   description: '',
   long_description: '',
@@ -886,6 +896,7 @@ async function handleSave() {
           amazon_link: form.amazon_link,
           sync_amazon: form.sync_amazon,
           is_active: form.is_active,
+          is_seasonal: form.is_seasonal,
           published_at: form.is_active ? new Date().toISOString() : null,
         },
         images,

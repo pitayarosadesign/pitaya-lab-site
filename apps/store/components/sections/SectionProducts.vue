@@ -27,6 +27,7 @@
           :product-id="product.id"
           :badge="product.badge"
           :is-featured="product.isFeatured"
+          :is-seasonal="product.isSeasonal"
           :prep-days-min="product.prepDaysMin"
           :prep-days-max="product.prepDaysMax"
           :min-order-quantity="product.minOrderQuantity"
@@ -169,6 +170,7 @@ async function loadProducts() {
         stock: kitStockMap.has(p.id) ? kitStockMap.get(p.id) : p.stock,
         badge: p.badge || null,
         isFeatured: p.is_featured,
+        isSeasonal: p.is_seasonal || false,
       }
     })
 

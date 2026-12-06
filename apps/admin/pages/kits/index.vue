@@ -28,7 +28,18 @@
     <!-- Formulario crear/editar -->
     <div v-if="formOpen" class="bg-white rounded-2xl border border-gray-200 p-6 space-y-5">
       <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold text-gray-900">{{ form.id ? 'Editar kit' : 'Nuevo kit' }}</h2>
+        <div class="flex items-center gap-3">
+          <h2 class="text-lg font-bold text-gray-900">{{ form.id ? 'Editar kit' : 'Nuevo kit' }}</h2>
+          <button
+            type="button"
+            @click="form.is_seasonal = !form.is_seasonal"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-medium transition-all"
+            :class="form.is_seasonal ? 'bg-red-50 border-red-200 text-red-700' : 'border-gray-200 text-gray-500 hover:border-gray-300'"
+          >
+            <span :class="form.is_seasonal ? '' : 'opacity-30'">🎀</span>
+            {{ form.is_seasonal ? 'De temporada' : 'Marcar temporada' }}
+          </button>
+        </div>
         <button @click="formOpen = false" class="text-sm text-gray-400 hover:text-gray-600">Cancelar</button>
       </div>
 
@@ -178,6 +189,7 @@ const saving = ref(false)
 const emptyForm = () => ({
   id: null,
   is_active: true,
+  is_seasonal: false,
   name: '',
   slug: '',
   sku: '',
@@ -261,6 +273,7 @@ function openForm(kit) {
     form.compareAtPrice = kit.compare_at_price ?? null
     compareAtTouched.value = kit.compare_at_price != null
     form.is_active = kit.is_active !== false
+    form.is_seasonal = !!kit.is_seasonal
     form.subtitle = kit.subtitle || ''
     form.description = kit.description || ''
     form.imagePreview = kit.image || ''
@@ -309,6 +322,7 @@ async function save(draft = false) {
       subtitle: form.subtitle,
       description: form.description,
       is_active: !draft,
+      is_seasonal: !!form.is_seasonal,
       components: form.components.filter(c => c.component_variant_id),
     }
     if (form.imageData) payload.image = form.imageData

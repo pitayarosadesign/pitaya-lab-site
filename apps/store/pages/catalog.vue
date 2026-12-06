@@ -268,6 +268,7 @@
               :fragrances="product.fragrances"
               :badge="product.badge"
               :is-featured="product.isFeatured"
+              :is-seasonal="product.isSeasonal"
               :prep-days-min="product.prepDaysMin"
               :prep-days-max="product.prepDaysMax"
               :min-order-quantity="product.minOrderQuantity"

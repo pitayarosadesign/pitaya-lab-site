@@ -18,6 +18,7 @@ export default defineEventHandler(async (event) => {
     price: Number(body.price) || 0,
     compare_at_price: Number(body.compareAtPrice) || null,
     is_active: body.is_active !== false,
+    is_seasonal: !!body.is_seasonal,
   }
   if (body.sku) patch.sku = String(body.sku).trim().toUpperCase()
 

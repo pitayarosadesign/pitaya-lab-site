@@ -27,6 +27,19 @@
         v-if="discountPercent"
         class="absolute top-3 right-3 z-10 px-2 py-1 rounded-full bg-red-500 text-white text-[10px] font-bold uppercase tracking-wide shadow-sm"
       >-{{ discountPercent }}%</span>
+      <span
+        v-if="isSeasonal"
+        class="absolute bottom-3 right-3 z-10 flex items-center justify-center w-8 h-8 bg-white/90 rounded-full shadow-sm"
+        title="Temporada decembrina"
+      >
+        <svg viewBox="0 0 32 32" class="w-5 h-5" fill="none" aria-hidden="true">
+          <path d="M16 15 C 8 8 2 16 7 19 C 10 21 15 17 16 15 Z" fill="#dc2626"/>
+          <path d="M16 15 C 24 8 30 16 25 19 C 22 21 17 17 16 15 Z" fill="#dc2626"/>
+          <rect x="14" y="14" width="4" height="4" rx="1.2" fill="#991b1b"/>
+          <path d="M14 18 L 10 25 L 15 23 Z" fill="#b91c1c"/>
+          <path d="M18 18 L 22 25 L 17 23 Z" fill="#b91c1c"/>
+        </svg>
+      </span>
       <div class="absolute inset-0 bg-gradient-to-t from-earth-900/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
     </NuxtLink>
     <div v-else class="relative overflow-hidden aspect-square bg-earth-50">
@@ -47,6 +60,19 @@
         v-if="discountPercent"
         class="absolute top-3 right-3 z-10 px-2 py-1 rounded-full bg-red-500 text-white text-[10px] font-bold uppercase tracking-wide shadow-sm"
       >-{{ discountPercent }}%</span>
+      <span
+        v-if="isSeasonal"
+        class="absolute bottom-3 right-3 z-10 flex items-center justify-center w-8 h-8 bg-white/90 rounded-full shadow-sm"
+        title="Temporada decembrina"
+      >
+        <svg viewBox="0 0 32 32" class="w-5 h-5" fill="none" aria-hidden="true">
+          <path d="M16 15 C 8 8 2 16 7 19 C 10 21 15 17 16 15 Z" fill="#dc2626"/>
+          <path d="M16 15 C 24 8 30 16 25 19 C 22 21 17 17 16 15 Z" fill="#dc2626"/>
+          <rect x="14" y="14" width="4" height="4" rx="1.2" fill="#991b1b"/>
+          <path d="M14 18 L 10 25 L 15 23 Z" fill="#b91c1c"/>
+          <path d="M18 18 L 22 25 L 17 23 Z" fill="#b91c1c"/>
+        </svg>
+      </span>
     </div>
 
     <!-- Información del producto -->
@@ -240,6 +266,11 @@ const props = defineProps({
     default: ''
   },
   isFeatured: {
+    type: Boolean,
+    default: false
+  },
+  // Marca de temporada decembrina: muestra un moño rojo en la tarjeta.
+  isSeasonal: {
     type: Boolean,
     default: false
   },

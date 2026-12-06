@@ -36,6 +36,7 @@ export default defineEventHandler(async (event) => {
       stock: 0,
       is_kit: true,
       is_active: body.is_active !== false,
+      is_seasonal: !!body.is_seasonal,
       sales_channel: 'directa',
       brand: 'PITAYA LAB',
       google_condition: 'new',

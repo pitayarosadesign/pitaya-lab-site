@@ -722,6 +722,7 @@
               :product-id="rp.id"
               :badge="rp.badge"
               :is-featured="rp.isFeatured"
+              :is-seasonal="rp.isSeasonal"
               :prep-days-min="rp.prepDaysMin"
               :prep-days-max="rp.prepDaysMax"
               :min-order-quantity="rp.minOrderQuantity"

@@ -7,7 +7,7 @@ export default defineEventHandler(async () => {
   })
 
   const [{ data: products }, { data: items }, { data: variants }, { data: prodNames }] = await Promise.all([
-    supabaseAdmin.from('products').select('id, sku, name, slug, price, compare_at_price, subtitle, description, is_active, is_kit').eq('is_kit', true).order('name'),
+    supabaseAdmin.from('products').select('id, sku, name, slug, price, compare_at_price, subtitle, description, is_active, is_seasonal, is_kit').eq('is_kit', true).order('name'),
     supabaseAdmin.from('kit_items').select('id, kit_product_id, component_variant_id, quantity, sort_order'),
     supabaseAdmin.from('product_variants').select('id, name, sku, stock, product_id'),
     supabaseAdmin.from('products').select('id, name'),
