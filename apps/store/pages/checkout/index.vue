@@ -88,20 +88,6 @@
           <div class="bg-white rounded-2xl border border-earth-100 p-6 space-y-4">
             <h2 class="text-lg font-serif font-bold text-earth-900">2. Método de envío</h2>
 
-            <!-- Progreso hacia el envío gratis a domicilio -->
-            <div
-              v-if="freeShippingUnlocked"
-              class="rounded-xl bg-green-50 border border-green-200 px-4 py-2.5 text-sm text-green-700 font-medium"
-            >
-              Envío a domicilio gratis desbloqueado
-            </div>
-            <div
-              v-else
-              class="rounded-xl bg-primary-50 border border-primary-100 px-4 py-2.5 text-sm text-primary-700"
-            >
-              Te faltan <span class="font-bold">${{ formatPrice(freeShippingRemaining) }}</span> para envío gratis a domicilio
-            </div>
-
             <div class="space-y-3">
               <button
                 v-for="m in visibleMethods"
@@ -314,8 +300,6 @@ const checkoutLoading = ref(false)
 const {
   pointPostFreeMin,
   pointPostFreeUnlocked,
-  freeShippingRemaining,
-  freeShippingUnlocked,
   standardShippingCost: standardPrice,
 } = useShipping()
 
