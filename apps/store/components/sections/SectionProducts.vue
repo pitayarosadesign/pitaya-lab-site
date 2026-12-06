@@ -121,30 +121,21 @@ async function loadProducts() {
     const { data, error } = await query
     if (error) throw error
 
-    // Stock de kits virtuales (is_kit): calcular desde componentes.
+    // Stock de kits virtuales (is_kit): el cliente no puede leer kit_items por
+    // RLS, así que se consulta el endpoint server (service role).
     const kitStockMap = new Map()
     const kitProducts = (data || []).filter(p => p.is_kit)
     if (kitProducts.length) {
-      const kitIds = kitProducts.map(p => p.id)
-      const { data: kitItems } = await supabase
-        .from('kit_items')
-        .select('kit_product_id, component_variant_id, quantity')
-        .in('kit_product_id', kitIds)
-      if (kitItems?.length) {
-        const variantIds = [...new Set(kitItems.map(i => i.component_variant_id))]
-        const { data: kitVariants } = await supabase
-          .from('product_variants')
-          .select('id, stock')
-          .in('id', variantIds)
-        const varMap = new Map((kitVariants || []).map(v => [v.id, Math.max(0, Number(v.stock) || 0)]))
-        for (const it of kitItems) {
-          const q = Math.max(1, Number(it.quantity) || 1)
-          const can = Math.floor((varMap.get(it.component_variant_id) || 0) / q)
-          const prev = kitStockMap.get(it.kit_product_id)
-          kitStockMap.set(it.kit_product_id, prev === undefined ? can : Math.min(prev, can))
+      try {
+        const ids = kitProducts.map(p => p.id)
+        const res = await $fetch('/api/kits/stock', { query: { ids } })
+        for (const id of ids) {
+          if (res?.stock && typeof res.stock[id] === 'number') {
+            kitStockMap.set(id, res.stock[id])
+          }
         }
-      } else {
-        for (const k of kitProducts) kitStockMap.set(k.id, 0)
+      } catch (e) {
+        console.warn('No se pudo obtener stock de kits:', e.message)
       }
     }
 
