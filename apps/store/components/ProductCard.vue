@@ -90,6 +90,20 @@
         {{ productName }}
       </h3>
 
+      <!-- Insignia de calificación (solo si tiene reseñas aprobadas) -->
+      <NuxtLink
+        v-if="showRating"
+        :to="ratingLink"
+        class="inline-flex items-center gap-1 self-start -mt-1 mb-2 text-[13px] font-semibold text-earth-600 hover:text-primary-600 transition-colors"
+        :aria-label="`${reviewCount} reseñas con calificación ${formatRating(avgRating)}`"
+      >
+        <svg class="w-4 h-4 text-amber-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.163c.969 0 1.371 1.24.588 1.81l-3.368 2.447a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.539 1.118l-3.367-2.447a1 1 0 00-1.175 0l-3.367 2.447c-.784.57-1.838-.197-1.539-1.118l1.286-3.957a1 1 0 00-.363-1.118L2.062 9.385c-.783-.57-.38-1.81.588-1.81h4.163a1 1 0 00.95-.69l1.286-3.958z"/>
+        </svg>
+        <span>{{ formatRating(avgRating) }}</span>
+        <span class="text-earth-400 font-normal">({{ reviewCount }})</span>
+      </NuxtLink>
+
       <!-- Descripción corta -->
       <p
         class="text-sm text-earth-500 mb-3 line-clamp-2 flex-grow"
@@ -274,6 +288,16 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
+  // Calificación promedio (1-5) de reseñas aprobadas; null = sin reseñas.
+  avgRating: {
+    type: Number,
+    default: null
+  },
+  // Total de reseñas aprobadas vinculadas al producto.
+  reviewCount: {
+    type: Number,
+    default: 0
+  },
   prepDaysMin: {
     type: Number,
     default: null
@@ -364,6 +388,16 @@ const productLink = computed(() => {
 function formatPrice(price) {
   return Number(price).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
+
+function formatRating(rating) {
+  return Number(rating).toFixed(1)
+}
+
+// Insignia de calificación: visible solo si hay 1+ reseñas aprobadas.
+const showRating = computed(() => props.reviewCount >= 1 && props.avgRating != null)
+
+// Enlace de la insignia: detalle del producto con scroll a la sección de reseñas.
+const ratingLink = computed(() => `${productLink.value}#reseñas`)
 
 // Distintivo visible: el badge manual o, si está vacío, "Best Seller" para destacados.
 const displayBadge = computed(() => badgeLabel(props.badge, props.isFeatured))

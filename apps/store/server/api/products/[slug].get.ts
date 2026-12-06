@@ -37,6 +37,21 @@ export default defineEventHandler(async (event) => {
     const kitStock = (await getKitStockMap(supabase, [product.id])).get(product.id)
     const isKit = !!kitStock
 
+    // Reseñas APROBADAS vinculadas a este producto.
+    const { data: reviews, error: reviewsError } = await supabase
+      .from('reviews')
+      .select('id, name, rating, comment, image_url, created_at')
+      .eq('product_id', product.id)
+      .eq('status', 'approved')
+      .order('created_at', { ascending: false })
+    if (reviewsError) console.warn('Error cargando reseñas del producto:', reviewsError)
+
+    const approved = (reviews || []) as any[]
+    const reviewCount = approved.length
+    const avgRating = reviewCount > 0
+      ? Math.round((approved.reduce((s, r) => s + (Number(r.rating) || 0), 0) / reviewCount) * 10) / 10
+      : null
+
     return {
       product: {
         id: product.id,
@@ -117,6 +132,16 @@ export default defineEventHandler(async (event) => {
         packLabel: product.pack_label || null,
         quantityOptions: product.quantity_options || [],
         features: [],
+        avgRating,
+        reviewCount,
+        reviews: approved.map(r => ({
+          id: r.id,
+          name: r.name,
+          rating: r.rating,
+          comment: r.comment,
+          imageUrl: r.image_url,
+          createdAt: r.created_at,
+        })),
       }
     }
   } catch (e) {

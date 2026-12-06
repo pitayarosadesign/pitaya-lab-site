@@ -34,6 +34,8 @@
           :requires-personalization="!!product.personalization?.enabled"
           :stock="product.stock"
           :category-slug="product.categorySlug"
+          :avg-rating="product.avgRating"
+          :review-count="product.reviewCount"
         />
       </div>
 
@@ -123,6 +125,24 @@ async function loadProducts() {
     const { data, error } = await query
     if (error) throw error
 
+    // Calificación promedio y conteo de reseñas APROBADAS por producto.
+    const { data: approvedReviews, error: reviewsError } = await supabase
+      .from('reviews')
+      .select('product_id, rating')
+      .eq('status', 'approved')
+      .not('product_id', 'is', null)
+    if (reviewsError) console.warn('Error cargando reseñas para rating:', reviewsError)
+
+    const reviewAgg = {}
+    for (const r of (approvedReviews || [])) {
+      const pid = r.product_id
+      const rating = Number(r.rating)
+      if (!pid || !Number.isFinite(rating) || rating < 1 || rating > 5) continue
+      reviewAgg[pid] = reviewAgg[pid] || { sum: 0, count: 0 }
+      reviewAgg[pid].sum += rating
+      reviewAgg[pid].count += 1
+    }
+
     // Stock de kits virtuales (is_kit): el cliente no puede leer kit_items por
     // RLS, así que se consulta el endpoint server (service role).
     const kitStockMap = new Map()
@@ -171,6 +191,8 @@ async function loadProducts() {
         badge: p.badge || null,
         isFeatured: p.is_featured,
         isSeasonal: p.is_seasonal || false,
+        avgRating: reviewAgg[p.id] ? Math.round((reviewAgg[p.id].sum / reviewAgg[p.id].count) * 10) / 10 : null,
+        reviewCount: reviewAgg[p.id] ? reviewAgg[p.id].count : 0,
       }
     })
 

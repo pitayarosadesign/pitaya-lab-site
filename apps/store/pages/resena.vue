@@ -245,6 +245,15 @@ if (productoParam) {
     .slice(0, 120)
 }
 
+// product_id: llega como UUID en el link de reseña por producto (correo de
+// entrega). Se guarda directo en la reseña para vincularla al producto.
+const productIdParam = Array.isArray(route.query.producto_id)
+  ? route.query.producto_id[0]
+  : route.query.producto_id
+const productId = productIdParam && /^[0-9a-fA-F-]{36}$/.test(String(productIdParam))
+  ? String(productIdParam)
+  : null
+
 const photoInput = ref(null)
 const photoPreview = ref('')
 const photoBase64 = ref('') // para vista previa y envío de foto
@@ -310,6 +319,7 @@ async function handleSubmit() {
       name: form.name,
       email: form.email || '',
       product: form.product,
+      product_id: productId,
       rating: form.rating,
       comment: form.message,
     }

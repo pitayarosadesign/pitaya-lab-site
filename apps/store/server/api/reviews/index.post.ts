@@ -74,13 +74,38 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const productName = (body.product || '').trim() || null
+
+  // product_id: se guarda directo si llega del link de reseña; si no, se
+  // intenta resolver por el nombre del producto (emparejado exacto, ignorando
+  // mayúsculas/minúsculas y espacios extra).
+  let productId = typeof body.product_id === 'string' && body.product_id.trim()
+    ? body.product_id.trim()
+    : null
+  if (!productId && productName) {
+    try {
+      const { data: matches } = await supabaseAdmin
+        .from('products')
+        .select('id, name')
+        .ilike('name', productName)
+        .limit(10)
+      const exact = (matches || []).find(
+        (m: any) => String(m?.name || '').trim().toLowerCase() === productName.toLowerCase()
+      )
+      productId = exact?.id || null
+    } catch (resolveEx) {
+      console.warn('No se pudo resolver product_id por nombre:', resolveEx)
+    }
+  }
+
   // Guardar la reseña en la tabla (status default 'pending')
   const { data, error } = await supabaseAdmin
     .from('reviews')
     .insert({
       name,
       email: (body.email || '').trim() || null,
-      product: (body.product || '').trim() || null,
+      product: productName,
+      product_id: productId,
       rating,
       comment,
       image_url: imageUrl,

@@ -30,6 +30,28 @@ export default defineEventHandler(async (event) => {
     .filter(Boolean)
     .filter((name: string, i: number, arr: string[]) => arr.indexOf(name) === i)
 
+  // Resuelve product_id por nombre (ignorando mayúsculas) para que el link de
+  // reseña guarde la reseña directamente vinculada al producto.
+  const productIdByName: Record<string, string> = {}
+  if (productNames.length > 0 && config.public.supabaseUrl && config.supabaseServiceKey) {
+    try {
+      const supabaseAdmin = createClient(
+        config.public.supabaseUrl,
+        config.supabaseServiceKey,
+        { auth: { persistSession: false, autoRefreshToken: false } }
+      )
+      const { data: allProducts } = await supabaseAdmin
+        .from('products')
+        .select('id, name')
+      for (const p of (allProducts || []) as any[]) {
+        const key = String(p?.name || '').trim().toLowerCase()
+        if (key) productIdByName[key] = p.id
+      }
+    } catch (e) {
+      console.error('Error resolviendo product_id para reseñas:', e)
+    }
+  }
+
   const escapeHtml = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -37,12 +59,16 @@ export default defineEventHandler(async (event) => {
 
   let reviewCtaHtml = ''
   if (productNames.length > 0) {
-    const buttons = productNames.map((name: string) => `
+    const buttons = productNames.map((name: string) => {
+      const pid = productIdByName[String(name).trim().toLowerCase()] || ''
+      const href = `${reviewBase}?producto=${encodeURIComponent(name)}${pid ? `&producto_id=${encodeURIComponent(pid)}` : ''}`
+      return `
                 <tr><td align="center" style="padding:6px 0;">
-                  <a href="${reviewBase}?producto=${encodeURIComponent(name)}" target="_blank" rel="noopener" style="${buttonStyle}">
+                  <a href="${href}" target="_blank" rel="noopener" style="${buttonStyle}">
                     📝 Reseñar: ${escapeHtml(name)}
                   </a>
-                </td></tr>`).join('')
+                </td></tr>`
+    }).join('')
     reviewCtaHtml = `
               <div style="font-family:Arial,sans-serif;font-size:15px;color:#584236;line-height:1.7;margin:28px 0 6px;">
                 Además, tu opinión vale mucho para nosotros. 💚<br/>

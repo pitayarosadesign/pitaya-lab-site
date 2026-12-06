@@ -64,6 +64,24 @@ export default defineEventHandler(async (event) => {
 
     if (error) throw error
 
+    // Calificación promedio y conteo de reseñas APROBADAS por producto.
+    const { data: approvedReviews, error: reviewsError } = await supabase
+      .from('reviews')
+      .select('product_id, rating')
+      .eq('status', 'approved')
+      .not('product_id', 'is', null)
+    if (reviewsError) console.warn('Error cargando reseñas para rating:', reviewsError)
+
+    const reviewAgg: Record<string, { sum: number; count: number }> = {}
+    for (const r of (approvedReviews || []) as any[]) {
+      const pid = r.product_id as string
+      const rating = Number(r.rating)
+      if (!pid || !Number.isFinite(rating) || rating < 1 || rating > 5) continue
+      reviewAgg[pid] = reviewAgg[pid] || { sum: 0, count: 0 }
+      reviewAgg[pid].sum += rating
+      reviewAgg[pid].count += 1
+    }
+
     // Stock de kits virtuales (calculado desde sus componentes).
     const kitStockMap = await getKitStockMap(supabase, (products || []).map(p => p.id))
 
@@ -151,6 +169,8 @@ export default defineEventHandler(async (event) => {
         gtin: p.gtin,
         brand: p.brand,
         publishedAt: p.published_at,
+        avgRating: reviewAgg[p.id] ? Math.round((reviewAgg[p.id].sum / reviewAgg[p.id].count) * 10) / 10 : null,
+        reviewCount: reviewAgg[p.id] ? reviewAgg[p.id].count : 0,
       }
     })
 

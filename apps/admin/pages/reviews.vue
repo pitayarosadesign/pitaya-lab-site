@@ -104,12 +104,21 @@
         <div class="p-5">
           <!-- Badge estado -->
           <div class="flex items-center justify-between mb-3">
-            <span
-              class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-              :class="review.status === 'approved' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'"
-            >
-              {{ review.status === 'approved' ? '✅ Aprobada' : '⏳ Pendiente' }}
-            </span>
+            <div class="flex items-center gap-2">
+              <span
+                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
+                :class="review.status === 'approved' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'"
+              >
+                {{ review.status === 'approved' ? '✅ Aprobada' : '⏳ Pendiente' }}
+              </span>
+              <span
+                v-if="!review.product_id"
+                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-50 text-red-600 border border-red-100"
+                title="Esta reseña no está vinculada a ningún producto"
+              >
+                ⚠️ Sin vincular
+              </span>
+            </div>
             <span class="text-xs text-gray-400">{{ formatDate(review.created_at) }}</span>
           </div>
 
@@ -134,6 +143,20 @@
               <p v-if="review.product" class="text-xs text-gray-400 truncate">{{ review.product }}</p>
               <p v-if="review.email" class="text-xs text-gray-400 truncate">{{ review.email }}</p>
             </div>
+          </div>
+
+          <!-- Vinculación manual de producto -->
+          <div class="mt-4">
+            <label class="text-xs font-medium text-gray-500 block mb-1">Producto vinculado</label>
+            <select
+              :value="review.product_id || ''"
+              :disabled="changingId === review.id"
+              @change="linkProduct(review, $event.target.value)"
+              class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm bg-white focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none disabled:opacity-50"
+            >
+              <option value="">— Sin vincular —</option>
+              <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
           </div>
 
           <!-- Acciones -->
@@ -171,6 +194,7 @@ const loading = ref(true)
 const reviews = ref([])
 const activeTab = ref('pending')
 const changingId = ref(null)
+const products = ref([])
 
 const config = useRuntimeConfig()
 const storeUrl = config.public.storeUrl || 'https://www.pitayalab.com.mx'
@@ -278,10 +302,43 @@ async function deleteReview(review) {
   }
 }
 
+// Carga los productos activos para el selector de vinculación manual.
+async function loadProducts() {
+  try {
+    const list = await $fetch('/api/products/list')
+    products.value = (list || []).filter(p => p.is_active !== false)
+  } catch (e) {
+    console.error('Error cargando productos:', e)
+    products.value = []
+  }
+}
+
+// Vincula (o desvincula) una reseña a un producto concreto.
+async function linkProduct(review, productId) {
+  changingId.value = review.id
+  try {
+    const res = await $fetch(`/api/reviews/${review.id}`, {
+      method: 'PUT',
+      body: { product_id: productId || null },
+    })
+    if (res?.review) {
+      const idx = reviews.value.findIndex(r => r.id === review.id)
+      if (idx !== -1) reviews.value[idx] = res.review
+    }
+  } catch (e) {
+    alert('Error al vincular producto: ' + (e?.data?.message || e.message))
+  } finally {
+    changingId.value = null
+  }
+}
+
 function formatDate(date) {
   if (!date) return '—'
   return new Date(date).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-onMounted(loadReviews)
+onMounted(() => {
+  loadReviews()
+  loadProducts()
+})
 </script>

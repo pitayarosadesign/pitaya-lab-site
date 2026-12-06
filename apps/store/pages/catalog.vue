@@ -275,6 +275,8 @@
               :requires-personalization="!!product.personalization?.enabled"
               :stock="product.stock"
               :category-slug="product.categorySlug"
+              :avg-rating="product.avgRating"
+              :review-count="product.reviewCount"
               :link-query="activeFragrance ? { aroma: selectedAroma?.slug || selectedAroma?.name } : null"
             />
           </div>

@@ -14,7 +14,15 @@ export default defineEventHandler(async (event) => {
   }
 
   const body = await readBody(event)
-  const status = body.status || 'approved' // 'approved' | 'pending'
+
+  // Actualiza solo los campos enviados: status y/o product_id (vinculación).
+  const updates: Record<string, any> = { updated_at: new Date().toISOString() }
+  if (typeof body.status === 'string' && body.status) {
+    updates.status = body.status
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'product_id')) {
+    updates.product_id = body.product_id || null
+  }
 
   const supabaseAdmin = createClient(
     config.public.supabaseUrl,
@@ -24,7 +32,7 @@ export default defineEventHandler(async (event) => {
 
   const { data, error } = await supabaseAdmin
     .from('reviews')
-    .update({ status, updated_at: new Date().toISOString() })
+    .update(updates)
     .eq('id', id)
     .select('*')
     .single()

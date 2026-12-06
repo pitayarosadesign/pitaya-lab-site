@@ -700,6 +700,79 @@
         </Transition>
       </Teleport>
 
+      <!-- Reseñas del producto -->
+      <section v-if="product" id="reseñas" class="py-16 mt-8 border-t border-earth-100 bg-white/50 scroll-mt-24">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 class="text-2xl font-serif font-bold text-earth-900 mb-8 text-center">
+            Reseñas de clientes
+          </h2>
+
+          <!-- Resumen superior -->
+          <div v-if="product.reviewCount > 0" class="text-center mb-10">
+            <div class="flex items-center justify-center gap-1 mb-2">
+              <svg
+                v-for="i in 5"
+                :key="i"
+                class="w-6 h-6"
+                :class="i <= Math.round(product.avgRating) ? 'text-amber-400' : 'text-earth-200'"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.163c.969 0 1.371 1.24.588 1.81l-3.368 2.447a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.539 1.118l-3.367-2.447a1 1 0 00-1.175 0l-3.367 2.447c-.784.57-1.838-.197-1.539-1.118l1.286-3.957a1 1 0 00-.363-1.118L2.062 9.385c-.783-.57-.38-1.81.588-1.81h4.163a1 1 0 00.95-.69l1.286-3.958z"/>
+              </svg>
+            </div>
+            <p class="text-4xl font-bold text-earth-900">{{ formatRating(product.avgRating) }}</p>
+            <p class="text-earth-500 mt-1">
+              {{ formatRating(product.avgRating) }} de 5 · Basado en {{ product.reviewCount }} {{ product.reviewCount === 1 ? 'reseña' : 'reseñas' }}
+            </p>
+          </div>
+
+          <!-- Listado de reseñas -->
+          <div v-if="product.reviewCount > 0" class="space-y-4">
+            <div
+              v-for="review in product.reviews"
+              :key="review.id"
+              class="bg-white border border-earth-100 rounded-2xl p-5 shadow-sm"
+            >
+              <div class="flex items-center gap-1 mb-2">
+                <svg
+                  v-for="i in 5"
+                  :key="i"
+                  class="w-4 h-4"
+                  :class="i <= Math.round(review.rating) ? 'text-amber-400' : 'text-earth-200'"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.163c.969 0 1.371 1.24.588 1.81l-3.368 2.447a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.539 1.118l-3.367-2.447a1 1 0 00-1.175 0l-3.367 2.447c-.784.57-1.838-.197-1.539-1.118l1.286-3.957a1 1 0 00-.363-1.118L2.062 9.385c-.783-.57-.38-1.81.588-1.81h4.163a1 1 0 00.95-.69l1.286-3.958z"/>
+                </svg>
+              </div>
+              <p class="text-earth-700 leading-relaxed">{{ review.comment }}</p>
+              <div class="mt-3 flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="font-semibold text-earth-800 text-sm">{{ review.name }}</span>
+                  <span class="inline-flex items-center gap-1 text-[11px] font-medium text-green-600 bg-green-50 border border-green-100 rounded-full px-2 py-0.5">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                    </svg>
+                    Compra verificada
+                  </span>
+                </div>
+                <time class="text-xs text-earth-400">{{ formatDate(review.createdAt) }}</time>
+              </div>
+            </div>
+          </div>
+
+          <!-- Estado vacío -->
+          <div v-else class="text-center py-8">
+            <p class="text-earth-500">
+              Aún no hay reseñas para este producto. ¡Sé el primero en compartir tu experiencia al recibir tu pedido!
+            </p>
+          </div>
+        </div>
+      </section>
+
       <!-- Productos relacionados -->
       <section v-if="relatedProducts.length > 0" class="bg-earth-50/50 py-16 mt-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -727,6 +800,8 @@
               :prep-days-max="rp.prepDaysMax"
               :min-order-quantity="rp.minOrderQuantity"
               :requires-personalization="!!rp.personalization?.enabled"
+              :avg-rating="rp.avgRating"
+              :review-count="rp.reviewCount"
             />
           </div>
         </div>
@@ -1341,6 +1416,19 @@ const relatedProducts = ref([])
 // Formatear precio
 function formatPrice(price) {
   return Number(price).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+// Formatear calificación promedio (1 decimal, ej. 4.9)
+function formatRating(rating) {
+  return Number(rating).toFixed(1)
+}
+
+// Formatear fecha de reseña (es-MX, ej. "15 de marzo de 2025")
+function formatDate(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
 // Cantidad seleccionada
