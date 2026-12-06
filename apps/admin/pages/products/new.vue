@@ -469,6 +469,13 @@
 
       <!-- BOTONES -->
       <div class="flex items-center justify-end gap-3">
+        <div class="flex items-center gap-2 mr-auto">
+          <label class="text-sm font-medium text-gray-700">Estado</label>
+          <select v-model="form.is_active" class="px-3 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm">
+            <option :value="true">🟢 Activo (visible)</option>
+            <option :value="false">🔴 Borrador (oculto)</option>
+          </select>
+        </div>
         <NuxtLink to="/products" class="px-6 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:text-gray-800 transition-colors">Cancelar</NuxtLink>
         <button type="submit" class="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-medium transition-colors">Guardar Producto</button>
       </div>
@@ -577,6 +584,7 @@ const form = reactive({
   sku: '',
   category: '',
   sales_channel: 'directa',
+  is_active: true,
   badge: '',
   description: '',
   long_description: '',
@@ -877,8 +885,8 @@ async function handleSave() {
           amazon_price: form.amazon_price ? parseFloat(form.amazon_price) : null,
           amazon_link: form.amazon_link,
           sync_amazon: form.sync_amazon,
-          is_active: true,
-          published_at: new Date().toISOString(),
+          is_active: form.is_active,
+          published_at: form.is_active ? new Date().toISOString() : null,
         },
         images,
         // Variantes flexibles (dimensiones + combinaciones)

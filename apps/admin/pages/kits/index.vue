@@ -43,7 +43,11 @@
         </div>
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">Precio comparativa ($)</label>
-          <input v-model.number="form.compareAtPrice" type="number" min="0" step="0.01" placeholder="Precio tachado" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm font-mono" />
+          <input v-model.number="form.compareAtPrice" @input="compareAtTouched = true" type="number" min="0" step="0.01" placeholder="Precio tachado" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm font-mono" />
+          <p class="text-xs text-gray-400 mt-1">
+            Suma de componentes: <span class="font-semibold text-gray-600">{{ money(componentsTotal) }}</span>
+            <button v-if="componentsTotal > 0 && form.compareAtPrice !== componentsTotal" type="button" @click="useComponentsTotal" class="ml-2 text-primary-600 hover:text-primary-700 font-medium">Usar suma</button>
+          </p>
         </div>
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">SKU</label>
@@ -167,6 +171,7 @@ const saving = ref(false)
 
 const emptyForm = () => ({
   id: null,
+  is_active: true,
   name: '',
   slug: '',
   sku: '',
@@ -194,6 +199,34 @@ function autoSku() {
 
 watch(() => form.name, autoSku)
 
+// Precio comparativa sugerido: suma del precio individual de los componentes.
+// Se auto-llena mientras el usuario no haya editado el campo manualmente.
+const compareAtTouched = ref(false)
+
+const componentPriceById = computed(() => {
+  const m = new Map()
+  for (const o of componentOptions.value) m.set(o.id, Number(o.price) || 0)
+  return m
+})
+
+const componentsTotal = computed(() =>
+  form.components.reduce((sum, c) => {
+    if (!c.component_variant_id) return sum
+    return sum + (componentPriceById.value.get(c.component_variant_id) || 0) * (Number(c.quantity) || 1)
+  }, 0)
+)
+
+watch(componentsTotal, (total) => {
+  if (!compareAtTouched.value) {
+    form.compareAtPrice = total > 0 ? total : null
+  }
+})
+
+function useComponentsTotal() {
+  form.compareAtPrice = componentsTotal.value > 0 ? componentsTotal.value : null
+  compareAtTouched.value = true
+}
+
 async function loadComponents() {
   try {
     const res = await $fetch('/api/kits/components')
@@ -220,6 +253,8 @@ function openForm(kit) {
     form.sku = kit.sku
     form.price = Number(kit.price) || 0
     form.compareAtPrice = kit.compare_at_price ?? null
+    compareAtTouched.value = kit.compare_at_price != null
+    form.is_active = kit.is_active !== false
     form.subtitle = kit.subtitle || ''
     form.description = kit.description || ''
     form.imagePreview = kit.image || ''
@@ -230,6 +265,7 @@ function openForm(kit) {
     }))
   } else {
     Object.assign(form, emptyForm())
+    compareAtTouched.value = false
   }
   formOpen.value = true
 }
@@ -250,9 +286,12 @@ function onImageFile(e) {
   e.target.value = ''
 }
 
-async function save() {
+async function save(draft = false) {
   if (!form.name.trim()) return alert('El nombre es obligatorio')
-  if (!form.sku.trim()) return alert('El SKU es obligatorio')
+  if (!form.sku.trim()) {
+    if (draft) form.sku = 'KIT-' + slugify(form.name).toUpperCase()
+    else return alert('El SKU es obligatorio')
+  }
   saving.value = true
   try {
     const payload = {
@@ -263,6 +302,7 @@ async function save() {
       compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : null,
       subtitle: form.subtitle,
       description: form.description,
+      is_active: !draft,
       components: form.components.filter(c => c.component_variant_id),
     }
     if (form.imageData) payload.image = form.imageData
@@ -273,6 +313,7 @@ async function save() {
     }
     formOpen.value = false
     Object.assign(form, emptyForm())
+    compareAtTouched.value = false
     await loadKits()
   } catch (e) {
     console.error('Error guardando kit:', e)

@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
       compare_at_price: Number(body.compareAtPrice) || null,
       stock: 0,
       is_kit: true,
-      is_active: true,
+      is_active: body.is_active !== false,
       sales_channel: 'directa',
       brand: 'PITAYA LAB',
       google_condition: 'new',
