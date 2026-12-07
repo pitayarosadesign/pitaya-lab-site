@@ -10,6 +10,12 @@
           Total: <span class="font-semibold text-gray-900">{{ customers.length }}</span>
         </div>
         <button
+          @click="openNewsletter"
+          class="px-4 py-2 rounded-lg border border-primary-200 text-primary-700 hover:bg-primary-50 text-sm font-medium transition-colors"
+        >
+          ✉️ Enviar newsletter
+        </button>
+        <button
           @click="openCreate"
           class="px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium transition-colors"
         >
@@ -251,6 +257,66 @@
         </form>
       </div>
     </div>
+
+    <!-- Modal de newsletter -->
+    <div v-if="showNewsletterModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-black/40" @click="closeNewsletter"></div>
+      <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-gray-900">✉️ Enviar newsletter</h3>
+          <button @click="closeNewsletter" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+        </div>
+
+        <form @submit.prevent="sendNewsletter" class="space-y-4">
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Asunto *</label>
+            <input
+              v-model="newsletterForm.subject"
+              type="text"
+              required
+              placeholder="Ej. Novedades de diciembre ✨"
+              class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Contenido *</label>
+            <textarea
+              v-model="newsletterForm.body"
+              rows="8"
+              required
+              placeholder="Escribe el mensaje. Se enviará en texto plano (los saltos de línea se respetan)."
+              class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none resize-y"
+            ></textarea>
+          </div>
+
+          <p class="text-xs text-gray-500">
+            Se enviará a <strong class="text-gray-700">{{ newsletterRecipients }}</strong> clientes con correo
+            registrado (los que se dieron de baja se omiten). Cada correo incluye enlace de baja.
+          </p>
+
+          <p v-if="newsletterError" class="text-xs text-red-600">{{ newsletterError }}</p>
+          <p v-if="newsletterResult" class="text-xs text-green-700">{{ newsletterResult }}</p>
+
+          <div class="flex gap-2 pt-2">
+            <button
+              type="button"
+              @click="closeNewsletter"
+              class="flex-1 px-4 py-2 rounded-lg border border-gray-200 text-gray-600 text-sm font-medium hover:bg-gray-50 transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              :disabled="sendingNewsletter"
+              class="flex-1 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium transition-colors disabled:opacity-50"
+            >
+              {{ sendingNewsletter ? 'Enviando...' : 'Enviar' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -272,6 +338,56 @@ const showCreateModal = ref(false)
 const createForm = reactive({ first_name: '', last_name: '', email: '', phone: '', address: '', notes: '' })
 const creating = ref(false)
 const createError = ref('')
+
+// ---------- Newsletter ----------
+const showNewsletterModal = ref(false)
+const newsletterForm = reactive({ subject: '', body: '' })
+const sendingNewsletter = ref(false)
+const newsletterError = ref('')
+const newsletterResult = ref('')
+
+const newsletterRecipients = computed(() =>
+  customers.value.filter(c => c.email && !c.unsubscribed_at).length
+)
+
+function openNewsletter() {
+  newsletterForm.subject = ''
+  newsletterForm.body = ''
+  newsletterError.value = ''
+  newsletterResult.value = ''
+  showNewsletterModal.value = true
+}
+
+function closeNewsletter() {
+  showNewsletterModal.value = false
+  sendingNewsletter.value = false
+  newsletterError.value = ''
+  newsletterResult.value = ''
+}
+
+async function sendNewsletter() {
+  sendingNewsletter.value = true
+  newsletterError.value = ''
+  newsletterResult.value = ''
+  try {
+    const res = await $fetch('/api/customers/newsletter', {
+      method: 'POST',
+      body: { subject: newsletterForm.subject, body: newsletterForm.body },
+    })
+    if (res?.sent) {
+      newsletterResult.value = `✅ Enviado a ${res.count} de ${res.total} clientes.`
+      if (res.errors?.length) {
+        newsletterResult.value += ` (${res.errors.length} fallos)`
+      }
+    } else {
+      newsletterError.value = res?.error || 'No se pudo enviar la newsletter'
+    }
+  } catch (e) {
+    newsletterError.value = e?.data?.message || e?.message || 'Error enviando la newsletter'
+  } finally {
+    sendingNewsletter.value = false
+  }
+}
 
 // Convierte shipping_address (JSONB) a un texto plano para el formulario.
 // Soporta tanto direcciones planas ({ line1 }) como anidadas de Stripe ({ address: {...} }).
