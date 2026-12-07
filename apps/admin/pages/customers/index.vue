@@ -261,33 +261,92 @@
     <!-- Modal de newsletter -->
     <div v-if="showNewsletterModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div class="absolute inset-0 bg-black/40" @click="closeNewsletter"></div>
-      <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
+      <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-2xl p-6 max-h-[92vh] overflow-y-auto">
         <div class="flex items-center justify-between mb-4">
           <h3 class="text-lg font-semibold text-gray-900">✉️ Enviar newsletter</h3>
           <button @click="closeNewsletter" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
         </div>
 
         <form @submit.prevent="sendNewsletter" class="space-y-4">
-          <div>
-            <label class="block text-xs font-medium text-gray-600 mb-1">Asunto *</label>
-            <input
-              v-model="newsletterForm.subject"
-              type="text"
-              required
-              placeholder="Ej. Novedades de diciembre ✨"
-              class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none"
-            />
-          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Columna izquierda: campos -->
+            <div class="space-y-4">
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Asunto *</label>
+                <input
+                  v-model="newsletterForm.subject"
+                  type="text"
+                  required
+                  placeholder="Ej. Novedades de diciembre ✨"
+                  class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none"
+                />
+              </div>
 
-          <div>
-            <label class="block text-xs font-medium text-gray-600 mb-1">Contenido *</label>
-            <textarea
-              v-model="newsletterForm.body"
-              rows="8"
-              required
-              placeholder="Escribe el mensaje. Se enviará en texto plano (los saltos de línea se respetan)."
-              class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none resize-y"
-            ></textarea>
+              <EditorImageUrlField
+                v-model="newsletterForm.heroImage"
+                label="Imagen de portada (opcional)"
+                placeholder="Pega una URL o sube una imagen"
+              />
+
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Mensaje</label>
+                <textarea
+                  v-model="newsletterForm.intro"
+                  rows="6"
+                  placeholder="Escribe el mensaje. Los saltos de línea se respetan."
+                  class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none resize-y"
+                ></textarea>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Productos destacados</label>
+                <div v-if="productsLoading" class="text-xs text-gray-400 py-3">Cargando productos…</div>
+                <div v-else class="grid grid-cols-2 gap-2 max-h-52 overflow-y-auto pr-1">
+                  <button
+                    v-for="p in availableProducts"
+                    :key="p.id"
+                    type="button"
+                    @click="toggleProduct(p.id)"
+                    class="flex items-center gap-2 p-2 rounded-lg border text-left transition-colors"
+                    :class="isProductSelected(p.id) ? 'border-primary-400 bg-primary-50' : 'border-gray-200 hover:border-gray-300'"
+                  >
+                    <img v-if="p.image" :src="p.image" :alt="p.name" class="w-8 h-8 rounded object-cover flex-shrink-0" />
+                    <span v-else class="w-8 h-8 rounded bg-gray-100 flex-shrink-0"></span>
+                    <span class="flex-1 min-w-0">
+                      <span class="block text-xs font-medium text-gray-800 truncate">{{ p.name }}</span>
+                      <span class="block text-xs text-gray-500">{{ formatPrice(p.price) }}</span>
+                    </span>
+                    <span v-if="isProductSelected(p.id)" class="text-primary-600 text-sm">✓</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Columna derecha: vista previa -->
+            <div class="space-y-2">
+              <label class="block text-xs font-medium text-gray-600">Vista previa</label>
+              <div class="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-3">
+                <div class="text-xs text-gray-500">
+                  <span class="font-semibold text-gray-600">Asunto:</span> {{ newsletterForm.subject || '—' }}
+                </div>
+                <img v-if="newsletterForm.heroImage" :src="newsletterForm.heroImage" alt="Portada" class="w-full rounded-lg" />
+                <div v-if="newsletterForm.intro" class="text-sm text-gray-700 whitespace-pre-line">{{ newsletterForm.intro }}</div>
+                <div v-if="selectedProducts.length" class="grid grid-cols-2 gap-2">
+                  <div v-for="p in selectedProducts" :key="p.id" class="rounded-lg border border-gray-200 bg-white overflow-hidden">
+                    <img v-if="p.image" :src="p.image" :alt="p.name" class="w-full h-20 object-cover" />
+                    <div v-else class="w-full h-20 bg-gray-100"></div>
+                    <div class="p-2">
+                      <div class="text-xs font-semibold text-gray-800 truncate">{{ p.name }}</div>
+                      <div class="text-xs font-bold text-green-700">{{ formatPrice(p.price) }}</div>
+                      <div class="text-[10px] text-green-700 font-semibold mt-1">Ver producto</div>
+                    </div>
+                  </div>
+                </div>
+                <div v-if="!newsletterForm.intro && !selectedProducts.length && !newsletterForm.heroImage" class="text-xs text-gray-400">
+                  Aquí se verá tu correo.
+                </div>
+              </div>
+            </div>
           </div>
 
           <p class="text-xs text-gray-500">
@@ -341,21 +400,59 @@ const createError = ref('')
 
 // ---------- Newsletter ----------
 const showNewsletterModal = ref(false)
-const newsletterForm = reactive({ subject: '', body: '' })
+const newsletterForm = reactive({ subject: '', intro: '', heroImage: '', productIds: [] })
 const sendingNewsletter = ref(false)
 const newsletterError = ref('')
 const newsletterResult = ref('')
+const availableProducts = ref([])
+const productsLoading = ref(false)
 
 const newsletterRecipients = computed(() =>
   customers.value.filter(c => c.email && !c.unsubscribed_at).length
 )
 
+const selectedProducts = computed(() =>
+  newsletterForm.productIds
+    .map(id => availableProducts.value.find(p => p.id === id))
+    .filter(Boolean)
+)
+
+function formatPrice(n) {
+  return `$${Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+async function loadAvailableProducts() {
+  if (availableProducts.value.length || productsLoading.value) return
+  productsLoading.value = true
+  try {
+    const res = await $fetch('/api/products/list?excludeKits=true')
+    availableProducts.value = (Array.isArray(res) ? res : res?.products || []).filter(p => p.is_active !== false)
+  } catch (e) {
+    console.error('Error cargando productos:', e)
+  } finally {
+    productsLoading.value = false
+  }
+}
+
+function toggleProduct(id) {
+  const i = newsletterForm.productIds.indexOf(id)
+  if (i === -1) newsletterForm.productIds.push(id)
+  else newsletterForm.productIds.splice(i, 1)
+}
+
+function isProductSelected(id) {
+  return newsletterForm.productIds.includes(id)
+}
+
 function openNewsletter() {
   newsletterForm.subject = ''
-  newsletterForm.body = ''
+  newsletterForm.intro = ''
+  newsletterForm.heroImage = ''
+  newsletterForm.productIds = []
   newsletterError.value = ''
   newsletterResult.value = ''
   showNewsletterModal.value = true
+  loadAvailableProducts()
 }
 
 function closeNewsletter() {
@@ -372,7 +469,12 @@ async function sendNewsletter() {
   try {
     const res = await $fetch('/api/customers/newsletter', {
       method: 'POST',
-      body: { subject: newsletterForm.subject, body: newsletterForm.body },
+      body: {
+        subject: newsletterForm.subject,
+        intro: newsletterForm.intro,
+        heroImage: newsletterForm.heroImage,
+        productIds: newsletterForm.productIds,
+      },
     })
     if (res?.sent) {
       newsletterResult.value = `✅ Enviado a ${res.count} de ${res.total} clientes.`

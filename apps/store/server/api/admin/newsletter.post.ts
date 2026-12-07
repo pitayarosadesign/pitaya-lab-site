@@ -4,6 +4,7 @@ import { emailLayout, BRAND } from '../../utils/emailLayout'
 
 // ✉️ Envía una newsletter a todos los clientes (excepto los dados de baja).
 // Llamado por el panel admin vía el proxy /api/customers/newsletter.
+// Body: { subject, intro, heroImage?, productIds? }
 // Cada destinatario recibe su propio correo (con enlace de baja personalizado).
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
@@ -14,10 +15,14 @@ export default defineEventHandler(async (event) => {
 
   const body = await readBody(event).catch(() => ({}))
   const subject = String(body?.subject || '').trim()
-  const message = String(body?.body || '').trim()
+  const intro = String(body?.intro || body?.body || '').trim()
+  const heroImage = String(body?.heroImage || '').trim()
+  const productIds = Array.isArray(body?.productIds) ? body.productIds.map(String) : []
 
   if (!subject) return { error: 'El asunto es obligatorio.', sent: false }
-  if (!message) return { error: 'El contenido es obligatorio.', sent: false }
+  if (!intro && productIds.length === 0) {
+    return { error: 'Agrega un mensaje o al menos un producto destacado.', sent: false }
+  }
 
   const supabaseAdmin = createClient(
     config.public.supabaseUrl,
@@ -71,18 +76,84 @@ export default defineEventHandler(async (event) => {
     return { error: 'No hay clientes a quienes enviar.', sent: false }
   }
 
-  // Convierte el texto plano a HTML seguro (escapado) con saltos de línea.
+  // Productos destacados (datos frescos + imagen principal).
+  const productsById: Record<string, any> = {}
+  if (productIds.length > 0) {
+    const { data: prods, error: prodErr } = await supabaseAdmin
+      .from('products')
+      .select('id, name, slug, price, product_images(url, is_primary, sort_order)')
+      .in('id', productIds)
+    if (prodErr) {
+      console.error('Error leyendo productos para newsletter:', prodErr)
+    } else {
+      for (const p of (prods || []) as any[]) {
+        const images = (p.product_images || []) as any[]
+        const sorted = [...images].sort((a, b) => {
+          if (!!a.is_primary !== !!b.is_primary) return a.is_primary ? -1 : 1
+          return (a.sort_order ?? 0) - (b.sort_order ?? 0)
+        })
+        productsById[p.id] = {
+          name: p.name,
+          slug: p.slug,
+          price: p.price,
+          image: sorted[0]?.url || null,
+        }
+      }
+    }
+  }
+
+  // Helpers de HTML.
   const escapeHtml = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-  const messageHtml = escapeHtml(message)
+  const formatPrice = (n: any) =>
+    `$${Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+  const introHtml = intro
     .split(/\r?\n/)
-    .map(line => (line ? `<p style="margin:0 0 12px;">${line}</p>` : '<div style="height:12px;"></div>'))
+    .map(line => (line ? `<p style="margin:0 0 12px;">${escapeHtml(line)}</p>` : '<div style="height:10px;"></div>'))
     .join('')
+
+  const heroHtml = heroImage
+    ? `<div style="margin:0 0 20px;"><img src="${heroImage}" alt="" width="100%" style="display:block;width:100%;height:auto;border-radius:12px;" /></div>`
+    : ''
+
+  const cards = productIds
+    .map(id => productsById[id])
+    .filter(Boolean)
+
+  let productsHtml = ''
+  if (cards.length > 0) {
+    const rows: string[] = []
+    for (let i = 0; i < cards.length; i += 2) {
+      const pair = cards.slice(i, i + 2)
+      const cells = pair.map((p: any) => {
+        const imgHtml = p.image
+          ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" width="100%" style="display:block;width:100%;height:auto;" />`
+          : `<div style="height:120px;background:${BRAND.green.pale};"></div>`
+        const link = `${BRAND.siteUrl}/product/${p.slug}`
+        return `<td width="50%" valign="top" style="padding:8px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${BRAND.earth.border};border-radius:12px;overflow:hidden;background:#ffffff;">
+            <tr><td>${imgHtml}</td></tr>
+            <tr><td style="padding:14px 16px;">
+              <div style="font-family:Arial,sans-serif;font-size:14px;font-weight:bold;color:${BRAND.earth.dark};line-height:1.3;">${escapeHtml(p.name)}</div>
+              <div style="font-family:Arial,sans-serif;font-size:15px;font-weight:bold;color:${BRAND.green.base};margin-top:6px;">${formatPrice(p.price)}</div>
+              <a href="${link}" target="_blank" rel="noopener" style="display:inline-block;margin-top:12px;background:${BRAND.green.base};color:#ffffff;text-decoration:none;font-family:Arial,sans-serif;font-size:12px;font-weight:bold;padding:9px 16px;border-radius:999px;">Ver producto</a>
+            </td></tr>
+          </table>
+        </td>`
+      })
+      if (cells.length === 1) cells.push('<td width="50%" style="padding:8px;"></td>')
+      rows.push(`<tr>${cells.join('')}</tr>`)
+    }
+    productsHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;">${rows.join('')}</table>`
+  }
 
   const newsletterBody = `
     <div style="font-family:Arial,sans-serif;font-size:15px;color:${BRAND.earth.body};line-height:1.7;">
-      ${messageHtml}
+      ${heroHtml}
+      ${introHtml}
+      ${productsHtml}
     </div>
   `
 
