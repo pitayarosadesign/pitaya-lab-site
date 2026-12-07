@@ -16,6 +16,7 @@ import { validatePostalCode } from '../../utils/postalCode'
 
 const ENVIA_SHIPPING_API = 'https://api.envia.com'
 const ENVIA_GEOCODES_API = 'https://geocodes.envia.com'
+const ENVIA_QUERIES_API = 'https://queries.envia.com'
 
 // Bodega PITAYA LAB (Zapopan, Jalisco)
 const ORIGIN = {
@@ -108,30 +109,22 @@ async function quoteRates(carrier: string, payload: any, token: string): Promise
 }
 
 // Busca sucursales de recogida de una paquetería para el CP del cliente.
-// "ocurre" = el paquete se entrega en una sucursal y el cliente lo recoge,
-// por lo que pedimos capacidad de entrega (capacity: 2).
+// Usa el catálogo de la Management API (queries.envia.com), que devuelve un
+// array plano con branch_code/reference/address y ordena por cercanía al CP.
+// type=2 (delivery/destination) = sucursal donde el cliente recoge el paquete.
 async function fetchBranches(carrier: string, payload: any, token: string): Promise<any[]> {
-  const body = {
-    carrier,
-    capacity: 2,
-    zipCodeCoverage: payload.destination.postalCode,
-    packages: payload.packages.map((p: any) => ({
-      weight: p.weight,
-      length: p.dimensions.length,
-      height: p.dimensions.height,
-      width: p.dimensions.width,
-    })),
-  }
   try {
-    const res = await fetch(`${ENVIA_SHIPPING_API}/ship/branches`, {
+    const res = await fetch(`${ENVIA_QUERIES_API}/branches/${carrier}/MX`, {
       method: 'POST',
       headers: enviaHeaders(token),
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        zipcode: payload.destination.postalCode,
+        type: 2,
+        limitBranches: 2,
+      }),
     })
     const json = await res.json()
-    // La API reporta fallos con meta: "error" aunque devuelva HTTP 200.
-    if (json?.meta === 'error' || !Array.isArray(json?.data)) return []
-    return json.data
+    return Array.isArray(json) ? json : []
   } catch {
     return []
   }
