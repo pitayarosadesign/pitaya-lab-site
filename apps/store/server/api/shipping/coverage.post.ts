@@ -1,9 +1,10 @@
 /**
  * POST /api/shipping/coverage
  * ---------------------------
- * Valida si un código postal tiene cobertura de Punto Post, sin cotizar el
- * pedido completo. Cotiza únicamente el servicio Punto Post con un paquete
- * mínimo para saber si Envía.com ofrece el servicio en ese destino.
+ * Valida si un código postal tiene cobertura de "Recoge cerca de ti" (servicio
+ * ocurre de las paqueterías de Envía), sin cotizar el pedido completo. Cotiza
+ * únicamente el servicio ocurre con un paquete mínimo para saber si alguna
+ * paquetería activa ofrece el servicio en ese destino.
  *
  * Usado por el mini-validador de C.P. del carrito (rápido y ligero).
  */
@@ -24,6 +25,9 @@ const ORIGIN = {
   postalCode: '45236',
   phone_code: 'MX',
 }
+
+// Paqueterías de Envía con servicio "ocurre" (recoger en sucursal) en México.
+const OCURRE_CARRIERS = ['paquetexpress', 'estafeta', 'dhl', 'ups', 'afimex']
 
 function enviaHeaders(token: string) {
   return {
@@ -47,6 +51,12 @@ async function resolveZipcode(zipcode: string, token: string) {
     state: stateCode,
     country: entry.country?.code || 'MX',
   }
+}
+
+function isOcurreRate(rate: any) {
+  const service = String(rate?.service || '')
+  const desc = String(rate?.serviceDescription || '')
+  return /_oc$/i.test(service) || /ocurr/i.test(desc)
 }
 
 export default defineEventHandler(async (event) => {
@@ -97,17 +107,25 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    const res = await fetch(`${ENVIA_SHIPPING_API}/ship/rate/`, {
-      method: 'POST',
-      headers: enviaHeaders(token),
-      body: JSON.stringify({ ...payload, shipment: { type: 1, import: 0, carrier: 'puntopost' } }),
-    })
-    const json = await res.json()
-    const rates = Array.isArray(json?.data) ? json.data : []
-    const hasPuntoPostCoverage = rates.some((r: any) => r.service === 'Send C2C')
-    return { postalCode, hasPuntoPostCoverage }
+    const results = await Promise.all(
+      OCURRE_CARRIERS.map(async (carrier) => {
+        try {
+          const res = await fetch(`${ENVIA_SHIPPING_API}/ship/rate/`, {
+            method: 'POST',
+            headers: enviaHeaders(token),
+            body: JSON.stringify({ ...payload, shipment: { type: 1, import: 0, carrier } }),
+          })
+          const json = await res.json()
+          return Array.isArray(json?.data) ? json.data : []
+        } catch {
+          return []
+        }
+      })
+    )
+    const hasPickupCoverage = results.some(rates => rates.some(isOcurreRate))
+    return { postalCode, hasPickupCoverage }
   } catch (e) {
     // Ante un fallo de red/Envía, no bloqueamos el carrito: se trata como sin cobertura.
-    return { postalCode, hasPuntoPostCoverage: false }
+    return { postalCode, hasPickupCoverage: false }
   }
 })

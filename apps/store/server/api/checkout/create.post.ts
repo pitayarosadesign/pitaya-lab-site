@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
   )
 
   try {
-    const { items, successUrl, cancelUrl, customerEmail, shippingCost, shippingLabel, shippingMethod, shippingAddress, orderNote, isGift, giftMessage } = body
+    const { items, successUrl, cancelUrl, customerEmail, shippingCost, shippingLabel, shippingMethod, shippingCarrier, shippingService, shippingAddress, orderNote, isGift, giftMessage } = body
 
     if (!items || items.length === 0) {
       throw createError({ statusCode: 400, message: 'El carrito está vacío' })
@@ -134,10 +134,10 @@ export default defineEventHandler(async (event) => {
       const shipFee = typeof shipCfg?.value?.shipping_fee === 'number' ? shipCfg.value.shipping_fee : 99
       const pointPostFreeMin = typeof shipCfg?.value?.point_post_free_min === 'number' ? shipCfg.value.point_post_free_min : 299
 
-      const isPickup = String(shippingMethod) === 'pointPost'
+      const isPickup = String(shippingMethod) === 'pickup'
       if (isPickup) {
-        // Punto Post: gratis desde point_post_free_min; debajo se cobra la
-        // tarifa cotizada por Envía que manda el cliente (shippingCost).
+        // Recoge cerca de ti: gratis desde point_post_free_min; debajo se cobra
+        // la tarifa "ocurre" cotizada por Envía que manda el cliente (shippingCost).
         if (subtotalMxn >= pointPostFreeMin) {
           finalShippingCost = 0
         } else {
@@ -201,7 +201,8 @@ export default defineEventHandler(async (event) => {
         // Método de envío elegido y dirección (para guardar en la orden vía webhook)
         shipping_method: (shippingLabel || shippingMethod || '').slice(0, 100),
         shipping_address: JSON.stringify(shippingAddress || {}).slice(0, 500),
-        pickup_branch: ((shippingAddress && shippingAddress.pickupBranch) || '').slice(0, 200),
+        shipping_carrier: (shippingCarrier || '').slice(0, 60),
+        shipping_service: (shippingService || '').slice(0, 60),
         // Claves que espera el webhook para validar el CP y armar la dirección
         // de Envía Fulfillment (el JSON `shipping_address` no se parsea ahí).
         shipping_cp: (shippingAddress?.postalCode || '').slice(0, 10),

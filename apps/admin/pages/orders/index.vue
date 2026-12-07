@@ -88,12 +88,12 @@
               <NuxtLink :to="`/orders/${order.id}`" class="font-mono text-sm font-medium text-primary-600 hover:text-primary-700">
                 {{ order.order_number }}
               </NuxtLink>
-              <div v-if="isPuntoPost(order)" class="mt-1">
+              <div v-if="isPickup(order)" class="mt-1">
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200">
-                  📍 PUNTO POST
+                  📍 RECOGE CERCA DE TI
                 </span>
-                <p v-if="order.shipping_address?.pickup_branch" class="text-[11px] text-gray-500 mt-0.5">
-                  {{ order.shipping_address.pickup_branch }}
+                <p v-if="pickupDetail(order)" class="text-[11px] text-gray-500 mt-0.5">
+                  {{ pickupDetail(order) }}
                 </p>
               </div>
             </td>
@@ -273,7 +273,15 @@ function channelBadge(channel) {
   return colors[channel] || colors.otro
 }
 
-function isPuntoPost(order) {
-  return !!(order?.shipping_address?.pickup_branch) || /punto\s?post|recoge/i.test(order?.shipping_method || '')
+function pickupDetail(order) {
+  const a = order?.shipping_address
+  if (!a) return ''
+  const carrier = a.shipping_carrier || a.pickup_branch || ''
+  return [carrier, a.shipping_service].filter(Boolean).join(' · ')
+}
+
+function isPickup(order) {
+  const a = order?.shipping_address
+  return !!a?.shipping_carrier || !!a?.pickup_branch || /punto\s?post|recoge/i.test(order?.shipping_method || '')
 }
 </script>

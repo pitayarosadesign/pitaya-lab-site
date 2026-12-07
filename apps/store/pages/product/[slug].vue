@@ -336,7 +336,7 @@
               </span>
             </div>
 
-            <!-- 🚚 Envío gratis / Punto Post (umbrales desde el panel) -->
+            <!-- 🚚 Envío gratis / Recoge cerca de ti (umbrales desde el panel) -->
             <div class="text-sm mb-6 px-4 py-3 rounded-xl border bg-green-50/60 border-green-100 text-green-800 space-y-1.5">
               <p class="flex items-center gap-2">
                 <span class="text-lg leading-none">🚚</span>
@@ -344,7 +344,7 @@
               </p>
               <p class="flex items-center gap-2">
                 <span class="text-lg leading-none">📍</span>
-                <span><strong>Punto Post</strong> gratis desde <strong>${{ formatPrice(pointPostFreeMin) }}</strong></span>
+                <span><strong>Recoge cerca de ti</strong> gratis desde <strong>${{ formatPrice(pointPostFreeMin) }}</strong></span>
               </p>
               <p v-if="cart.hasItems && !freeShippingUnlocked" class="text-[13px] text-green-700">
                 Te faltan <strong>${{ formatPrice(remainingForFreeShipping) }}</strong> para envío gratis a domicilio.
@@ -366,7 +366,7 @@
               <ul class="mt-2 space-y-1 text-[13px] leading-snug">
                 <li v-if="isMadeToOrder">✨ <strong>Elaboración artesanal bajo pedido:</strong> Listo en 24-48 hrs hábiles</li>
                 <li>🚚 <strong>Envío Express</strong> (1-2 días hábiles{{ isMadeToOrder ? ' tras elaboración' : '' }})</li>
-                <li v-if="deliveryConfig.localPickupEnabled">📍 <strong>Recolección en Punto Post o entrega local:</strong> Disponible en 24 hrs{{ isMadeToOrder ? ' tras elaboración' : '' }}</li>
+                <li v-if="deliveryConfig.localPickupEnabled">📍 <strong>Recolección en sucursal o entrega local:</strong> Disponible en 24 hrs{{ isMadeToOrder ? ' tras elaboración' : '' }}</li>
               </ul>
             </div>
 

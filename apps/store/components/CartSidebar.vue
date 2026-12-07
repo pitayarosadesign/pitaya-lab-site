@@ -48,13 +48,13 @@
                   :style="{ width: homeProgress + '%' }"
                 ></div>
               </div>
-              <!-- Hito $299 (Punto de entrega) -->
+              <!-- Hito de recogida en sucursal -->
               <div
                 v-if="!noCoverage"
                 class="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 bg-white transition-colors"
                 :class="pointPostFreeUnlocked ? 'border-primary-600' : 'border-primary-200'"
                 :style="{ left: `calc(${pointMilestoneLeft}% - 6px)` }"
-                :title="`$${pointPostFreeMin} Punto de entrega`"
+                :title="`$${pointPostFreeMin} Recoge cerca de ti`"
               ></div>
               <!-- Hito $699 (domicilio) -->
               <div
@@ -65,7 +65,7 @@
             </div>
 
             <div v-if="!noCoverage" class="flex items-center justify-between mt-1 text-[10px] font-medium text-primary-400">
-              <span>Punto ${{ pointPostFreeMin }}</span>
+              <span>Recoge ${{ pointPostFreeMin }}</span>
               <span>Domicilio ${{ freeShippingMin }}</span>
             </div>
             <div v-else class="flex items-center justify-end mt-1 text-[10px] font-medium text-primary-400">
@@ -304,7 +304,7 @@
                 <ul class="mt-1.5 space-y-1 font-normal opacity-90">
                   <li v-if="deliveryEstimate.isBackorder">✨ Elaboración artesanal bajo pedido: Listo en 24-48 hrs hábiles</li>
                   <li>🚚 Envío Express (1-2 días hábiles{{ deliveryEstimate.isBackorder ? ' tras elaboración' : '' }})</li>
-                  <li v-if="deliveryConfig.localPickupEnabled">📍 Recolección en Punto Post o entrega local: Disponible en 24 hrs{{ deliveryEstimate.isBackorder ? ' tras elaboración' : '' }}</li>
+                  <li v-if="deliveryConfig.localPickupEnabled">📍 Recolección en sucursal o entrega local: Disponible en 24 hrs{{ deliveryEstimate.isBackorder ? ' tras elaboración' : '' }}</li>
                 </ul>
               </div>
 
@@ -380,7 +380,7 @@ const {
 // 📍 Contexto de C.P. compartido con el checkout (persistido en localStorage).
 const shippingCtx = useShippingContext()
 const shippingPostalCode = computed(() => shippingCtx.postalCode.value)
-const shippingCoverage = computed(() => shippingCtx.hasPuntoPostCoverage.value)
+const shippingCoverage = computed(() => shippingCtx.hasPickupCoverage.value)
 
 // ---------- Mini-validador de C.P. ----------
 const cpInput = ref('')
@@ -391,7 +391,7 @@ let cpTimer = null
 
 const showCpInput = computed(() => !cpChecked.value || cpEditing.value)
 const cpCoverageLabel = computed(() =>
-  shippingCoverage.value ? 'Con cobertura PuntoPost' : 'Sin cobertura PuntoPost'
+  shippingCoverage.value ? 'Con recogida cerca de ti' : 'Sin cobertura de recogida'
 )
 
 async function validateCp() {
@@ -403,7 +403,7 @@ async function validateCp() {
   shippingCtx.setContext(cp, null)
   try {
     const res = await $fetch('/api/shipping/coverage', { method: 'POST', body: { postalCode: cp } })
-    shippingCtx.setContext(cp, !!res?.hasPuntoPostCoverage)
+    shippingCtx.setContext(cp, !!res?.hasPickupCoverage)
   } catch (e) {
     // Fallo de red/Envía: se trata como sin cobertura, sin bloquear el carrito.
     shippingCtx.setContext(cp, false)

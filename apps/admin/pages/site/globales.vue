@@ -33,7 +33,7 @@
     <!-- Entrega estimada (carrito y checkout) -->
     <EditorDeliveryEstimateEditor />
 
-    <!-- Envíos (umbrales de envío gratis y mínimo Punto Post) -->
+    <!-- Envíos (umbrales de envío gratis y mínimo de recogida) -->
     <EditorShippingEditor />
 
     <!-- SEO global (título/descripción/robots por defecto) -->

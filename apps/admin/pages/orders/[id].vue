@@ -42,11 +42,11 @@ ue <template>
             </div>
           </div>
 
-          <div v-if="isPuntoPost" class="mt-4 bg-fuchsia-50 border border-fuchsia-200 rounded-xl px-4 py-3">
+          <div v-if="isPickup" class="mt-4 bg-fuchsia-50 border border-fuchsia-200 rounded-xl px-4 py-3">
             <p class="inline-flex items-center gap-1 text-xs font-bold text-fuchsia-700 uppercase tracking-wider">
-              📍 PUNTO POST
+              📍 RECOGE CERCA DE TI
             </p>
-            <p class="text-sm text-gray-800 mt-1">{{ pickupBranch }}</p>
+            <p class="text-sm text-gray-800 mt-1">{{ pickupDetail }}</p>
           </div>
         </div>
 
@@ -377,19 +377,25 @@ const isB2B = computed(() =>
   order.value?.order_type === 'wholesale' || order.value?.order_type === 'event'
 )
 
-const pickupBranch = computed(() => {
+const pickupDetail = computed(() => {
   const raw = order.value?.shipping_address
   if (!raw) return ''
   let data = raw
   if (typeof data === 'string') {
     try { data = JSON.parse(data) } catch { return '' }
   }
-  return data.pickup_branch || ''
+  const carrier = data.shipping_carrier || data.pickup_branch || ''
+  return [carrier, data.shipping_service].filter(Boolean).join(' · ')
 })
 
-const isPuntoPost = computed(() =>
-  !!pickupBranch.value || /punto\s?post|recoge/i.test(order.value?.shipping_method || '')
-)
+const isPickup = computed(() => {
+  const raw = order.value?.shipping_address
+  let data = raw
+  if (typeof data === 'string') {
+    try { data = JSON.parse(data) } catch { data = raw }
+  }
+  return !!data?.shipping_carrier || !!data?.pickup_branch || /punto\s?post|recoge/i.test(order.value?.shipping_method || '')
+})
 
 const storeUrlForLinks = useRuntimeConfig().public.storeUrl || 'https://www.pitayalab.com.mx'
 

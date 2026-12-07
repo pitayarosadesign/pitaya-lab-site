@@ -114,7 +114,7 @@ export default defineEventHandler(async (event) => {
                   ${order.shipping_address?.city || ''} ${order.shipping_address?.state || ''}<br>
                   CP: ${order.shipping_address?.postalCode || order.shipping_address?.postal_code || ''}
                 </p>
-                ${order.shipping_address?.pickup_branch ? `<p style="color:#6b7280;font-size:13px;margin:8px 0 0;"><strong>📍 Sucursal Punto Post:</strong> ${order.shipping_address.pickup_branch}</p>` : ''}
+                ${order.shipping_address?.shipping_carrier ? `<p style="color:#6b7280;font-size:13px;margin:8px 0 0;"><strong>📍 Recoge cerca de ti:</strong> ${(order.shipping_address.shipping_carrier || '').replace(/^\w/, (c: string) => c.toUpperCase())}</p>` : ''}
               </div>
 
               ${order.notes ? `<div style="background:#fefce8;border:1px solid #fde68a;border-radius:12px;padding:20px;margin:20px 0;">
@@ -232,7 +232,7 @@ export default defineEventHandler(async (event) => {
                   ${order.shipping_address?.city || ''} ${order.shipping_address?.state || ''}<br>
                   CP: ${order.shipping_address?.postalCode || order.shipping_address?.postal_code || ''}
                 </p>
-                ${order.shipping_address?.pickup_branch ? `<p style="color:#6b7280;font-size:13px;margin:8px 0 0;"><strong>📍 Sucursal Punto Post:</strong> ${order.shipping_address.pickup_branch}</p>` : ''}
+                ${order.shipping_address?.shipping_carrier ? `<p style="color:#6b7280;font-size:13px;margin:8px 0 0;"><strong>📍 Recoge cerca de ti:</strong> ${(order.shipping_address.shipping_carrier || '').replace(/^\w/, (c: string) => c.toUpperCase())}</p>` : ''}
                 ${validationHtml}
               </div>
 
@@ -392,7 +392,8 @@ export default defineEventHandler(async (event) => {
   }
 
   // Construye la dirección de envío que se guarda en la orden, uniendo la
-  // dirección que capturamos en el checkout (metadata) con la sucursal Punto Post.
+  // dirección que capturamos en el checkout (metadata) con la paquetería y
+  // servicio de recogida (Recoge cerca de ti).
   function buildShippingAddress(session: Stripe.Checkout.Session, cpValidation: any) {
     let custom: any = {}
     try {
@@ -400,11 +401,11 @@ export default defineEventHandler(async (event) => {
     } catch {
       // ignorar JSON inválido
     }
-    const pickupBranch = session.metadata?.pickup_branch || custom.pickupBranch || ''
     return {
       ...(session.shipping_details || {}),
       ...custom,
-      pickup_branch: pickupBranch,
+      shipping_carrier: session.metadata?.shipping_carrier || '',
+      shipping_service: session.metadata?.shipping_service || '',
       neighborhood: session.metadata?.shipping_neighborhood || custom.neighborhood || '',
       cp_validation: cpValidation,
     }
@@ -671,12 +672,13 @@ export default defineEventHandler(async (event) => {
         return null
       }
 
-      // Método de envío hacia Envía: "punto-post" cuando el cliente eligió
-      // recoger en sucursal Punto Post, "standard" para envío a domicilio.
-      const pickupBranch = (session.metadata?.pickup_branch || '').trim()
-      const isPuntoPost = !!pickupBranch || /punto\s?post|recoge/i.test(session.metadata?.shipping_method || '')
-      const enviaComments = isPuntoPost
-        ? `PUNTO POST: ${pickupBranch || session.metadata?.shipping_method || 'Sucursal por confirmar'}`.trim()
+      // Método de envío hacia Envía: "ocurre" cuando el cliente eligió
+      // recoger cerca de ti, "standard" para envío a domicilio.
+      const shippingCarrier = (session.metadata?.shipping_carrier || '').trim()
+      const shippingService = (session.metadata?.shipping_service || '').trim()
+      const isPickup = !!shippingCarrier || /recoge/i.test(session.metadata?.shipping_method || '')
+      const enviaComments = isPickup
+        ? `RECOGE CERCA DE TI: ${[shippingCarrier, shippingService].filter(Boolean).join(' · ') || session.metadata?.shipping_method || 'Paquetería por confirmar'}`.trim()
         : ''
 
       const payload: any = {
@@ -687,7 +689,7 @@ export default defineEventHandler(async (event) => {
         currency: 'MXN',
         email: session.customer_details?.email || session.customer_email || '',
         products,
-        shippingMethod: isPuntoPost ? 'punto-post' : 'standard',
+        shippingMethod: isPickup ? 'ocurre' : 'standard',
         comments: enviaComments,
         shippingAddress: buildEnviaShippingAddress(session, cpValidation),
       }

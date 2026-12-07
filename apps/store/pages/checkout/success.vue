@@ -37,7 +37,7 @@
       <div v-if="shippingMethod" class="bg-white rounded-2xl border border-earth-100 p-6 mb-6 text-left shadow-sm">
         <h2 class="text-sm font-semibold text-earth-700 mb-2">🚚 Tu entrega</h2>
         <p class="text-sm text-earth-600 font-medium">{{ shippingMethod }}</p>
-        <p v-if="pickupBranch" class="text-sm text-earth-600 mt-1">📍 Sucursal Punto Post: {{ pickupBranch }}</p>
+        <p v-if="pickupCarrier" class="text-sm text-earth-600 mt-1">📍 Recoge cerca de ti · {{ pickupCarrier }}</p>
       </div>
 
       <!-- 🎁 Nota / dedicatoria -->
@@ -122,9 +122,9 @@ const orderNumber = ref('PIT-XXXX')
 const customerEmail = ref('')
 // 🚚 Fecha estimada de entrega mostrada en la confirmación (asume en stock)
 const successDeadline = ref('')
-// 🚚 Método de entrega, sucursal Punto Post y nota/dedicatoria
+// 🚚 Método de entrega, paquetería de recogida y nota/dedicatoria
 const shippingMethod = ref('')
-const pickupBranch = ref('')
+const pickupCarrier = ref('')
 const orderNotes = ref('')
 
 // 💬 Enlace de WhatsApp para continuar personalización / soporte del pedido
@@ -194,7 +194,7 @@ onMounted(async () => {
         shippingMethod.value = data.shippingMethod
       }
       if (data?.shippingAddress?.pickup_branch) {
-        pickupBranch.value = data.shippingAddress.pickup_branch
+        pickupCarrier.value = (data.shippingAddress.shipping_carrier || '').replace(/^\w/, (c) => c.toUpperCase())
       }
       if (data?.notes) {
         orderNotes.value = data.notes

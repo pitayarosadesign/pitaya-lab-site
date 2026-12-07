@@ -117,38 +117,19 @@
               </button>
 
               <p v-if="!pointPostFreeUnlocked" class="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
-                📍 Punto Post es gratis desde ${{ formatPrice(pointPostFreeMin) }}; debajo se cobra la tarifa de Envía.
+                📍 Recoge cerca de ti es gratis desde ${{ formatPrice(pointPostFreeMin) }}; debajo se cobra la tarifa de Envía.
               </p>
 
-              <p v-if="pointPostUnavailable" class="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
-                {{ pointPostUnavailableMessage }}
+              <p v-if="pickupUnavailable" class="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
+                {{ pickupUnavailableMessage }}
               </p>
 
-              <!-- 📍 Selección de sucursal Punto Post -->
-              <div v-if="selectedMethod === 'pointPost' && !pointPostUnavailable" class="rounded-xl border border-primary-100 bg-primary-50/40 p-4 space-y-3">
-                <p class="text-sm font-semibold text-earth-800">📍 Elige tu sucursal Punto Post</p>
+              <!-- 📦 Recoge cerca de ti: paquetería más barata disponible para el CP -->
+              <div v-if="selectedMethod === 'pickup' && !pickupUnavailable && pickupCheapest" class="rounded-xl border border-primary-100 bg-primary-50/40 p-4 space-y-2">
+                <p class="text-sm font-semibold text-earth-800">📦 Recoges en la sucursal más cercana de {{ pickupCarrierName }}</p>
                 <p class="text-xs text-earth-500">
-                  Para que recojas en un punto que te quede cómodo y seguro, ubica tu sucursal más cercana y escríbela abajo.
+                  Te avisaremos por correo cuando tu paquete esté listo para recoger, con la dirección de la sucursal.
                 </p>
-                <a
-                  href="https://www.puntopost.mx/map/"
-                  target="_blank"
-                  rel="noopener"
-                  class="inline-flex items-center gap-2 text-sm font-semibold text-primary-600 hover:text-primary-700 underline"
-                >
-                  Abrir localizador de Punto Post
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                </a>
-                <div>
-                  <label class="block text-sm font-medium text-earth-700 mb-1">Sucursal de tu preferencia *</label>
-                  <input
-                    v-model="form.pickupBranch"
-                    type="text"
-                    placeholder="Ej. Punto Post Plaza Centro, Av. Juárez 123"
-                    class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all"
-                  />
-                  <p class="text-[11px] text-earth-400 mt-1">Copia el nombre y dirección de la sucursal que elijas en el localizador.</p>
-                </div>
               </div>
             </div>
           </div>
@@ -288,7 +269,6 @@ const form = reactive({
   postalCode: '',
   street: '',
   district: '',
-  pickupBranch: '',
   isGift: false,
   giftMessage: '',
 })
@@ -308,11 +288,17 @@ const quote = ref(null)
 const quoteLoading = ref(false)
 const resolvedLocation = ref(null)
 
-// Los 2 métodos de envío (la ETA y la tarifa de Punto Post vienen de la cotización)
+// Los 2 métodos de envío (la ETA y la tarifa de "Recoge cerca de ti" vienen de la cotización)
+const pickupCheapest = computed(() => quote.value?.methods?.pickup?.cheapest || null)
+const pickupCarrierName = computed(() => {
+  const n = pickupCheapest.value?.carrierName || pickupCheapest.value?.carrier || ''
+  return n ? n.replace(/^\w/, (c) => c.toUpperCase()) : 'la paquetería'
+})
+
 const shippingMethods = computed(() => [
   {
     key: 'standard',
-    label: 'Envío Estándar',
+    label: 'Envío a domicilio',
     typeText: 'Entrega a domicilio',
     price: standardPrice.value,
     available: true,
@@ -320,30 +306,30 @@ const shippingMethods = computed(() => [
     deliveryDate: quote.value?.methods?.standard?.deliveryDate || null,
   },
   {
-    key: 'pointPost',
+    key: 'pickup',
     label: 'Recoge cerca de ti',
-    typeText: 'Punto de recolección cercano',
-    // Gratis desde point_post_free_min; debajo se cobra la tarifa de Envía.
-    price: pointPostFreeUnlocked.value ? 0 : (quote.value?.methods?.pointPost?.price || 0),
+    typeText: 'Recoge en sucursal de paquetería',
+    // Gratis desde point_post_free_min; debajo se cobra la tarifa ocurre de Envía.
+    price: pointPostFreeUnlocked.value ? 0 : (pickupCheapest.value?.price || 0),
     // Disponibilidad según la cotización de Envía.com para el CP (si aún no
     // se cotiza, se muestra optimista y se confirma al escribir el CP).
-    available: quote.value ? quote.value.methods?.pointPost?.available !== false : true,
-    deliveryEstimate: quote.value?.methods?.pointPost?.deliveryEstimate || '1-5 días hábiles',
-    deliveryDate: quote.value?.methods?.pointPost?.deliveryDate || null,
+    available: quote.value ? quote.value.methods?.pickup?.available !== false : true,
+    deliveryEstimate: pickupCheapest.value?.deliveryEstimate || '1-5 días hábiles',
+    deliveryDate: pickupCheapest.value?.deliveryDate || null,
   },
 ])
 
 // Solo se muestran los métodos disponibles en el CP del cliente
 const visibleMethods = computed(() => shippingMethods.value.filter(m => m.available !== false))
 
-// True cuando ya cotizamos y Punto Post no cubre el CP
-const pointPostUnavailable = computed(() => !!quote.value && quote.value.methods?.pointPost?.available === false)
+// True cuando ya cotizamos y "Recoge cerca de ti" no cubre el CP
+const pickupUnavailable = computed(() => !!quote.value && quote.value.methods?.pickup?.available === false)
 
-// Mensaje específico según el motivo (peso, medidas o cobertura)
-const pointPostUnavailableMessage = computed(() => {
-  const pp = quote.value?.methods?.pointPost
-  if (pp?.message) return pp.message
-  return 'Punto Post no está disponible para tu código postal; el envío se entregará a domicilio.'
+// Mensaje específico según el motivo (cobertura)
+const pickupUnavailableMessage = computed(() => {
+  const pk = quote.value?.methods?.pickup
+  if (pk?.message) return pk.message
+  return 'Recoge cerca de ti no está disponible para tu código postal; el envío se entregará a domicilio.'
 })
 
 const selectedQuote = computed(() => {
@@ -365,13 +351,11 @@ const streetRequired = computed(() => selectedMethod.value === 'standard')
 const streetValid = computed(() => !streetRequired.value || form.street.trim().length > 2)
 
 const canPay = computed(() => {
-  const branchOk = selectedMethod.value !== 'pointPost' || form.pickupBranch.trim().length > 2
   return form.name.trim().length > 1
     && phoneValid.value
     && form.email.includes('@')
     && form.postalCode.length === 5
     && streetValid.value
-    && branchOk
     && !checkoutLoading.value
 })
 
@@ -411,8 +395,8 @@ async function fetchQuote() {
     })
     quote.value = res
     resolvedLocation.value = res.destination || null
-    // Si Punto Post no cubre el CP, forzar Envío Estándar
-    if (res.methods?.pointPost?.available === false && selectedMethod.value === 'pointPost') {
+    // Si "Recoge cerca de ti" no cubre el CP, forzar Envío a domicilio
+    if (res.methods?.pickup?.available === false && selectedMethod.value === 'pickup') {
       selectedMethod.value = 'standard'
     }
   } catch (e) {
@@ -434,6 +418,8 @@ async function handlePay() {
         shippingCost: shippingPrice.value,
         shippingLabel: selectedQuote.value?.label || 'Envío',
         shippingMethod: selectedMethod.value,
+        shippingCarrier: selectedMethod.value === 'pickup' ? (pickupCheapest.value?.carrier || '') : '',
+        shippingService: selectedMethod.value === 'pickup' ? (pickupCheapest.value?.service || '') : '',
         customerEmail: form.email,
         orderNote: cart.orderNote || '',
         isGift: form.isGift,
@@ -447,7 +433,6 @@ async function handlePay() {
           state: resolvedLocation.value?.state || '',
           street: form.street || '',
           district: form.district || '',
-          pickupBranch: form.pickupBranch || '',
         },
         successUrl: `${window.location.origin}/checkout/success`,
         cancelUrl: `${window.location.origin}/checkout/cancel`,
@@ -486,8 +471,8 @@ onMounted(() => {
   if (shippingCtx.postalCode.value) {
     form.postalCode = shippingCtx.postalCode.value
   }
-  if (shippingCtx.hasPuntoPostCoverage.value === true) {
-    selectedMethod.value = 'pointPost'
+  if (shippingCtx.hasPickupCoverage.value === true) {
+    selectedMethod.value = 'pickup'
   }
 
   // 📊 Facebook Pixel - InitiateCheckout (content_ids = id del catálogo de Meta)
