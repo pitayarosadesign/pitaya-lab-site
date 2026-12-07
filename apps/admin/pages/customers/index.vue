@@ -32,6 +32,7 @@
               <th class="text-center px-6 py-3 font-medium text-gray-500">Órdenes</th>
               <th class="text-right px-6 py-3 font-medium text-gray-500">Total gastado</th>
               <th class="text-right px-6 py-3 font-medium text-gray-500">Registro</th>
+              <th class="text-center px-6 py-3 font-medium text-gray-500">Acciones</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-100">
@@ -46,9 +47,88 @@
               <td class="px-6 py-4 text-right text-gray-400 text-xs">
                 {{ new Date(customer.created_at).toLocaleDateString('es-MX') }}
               </td>
+              <td class="px-6 py-4 text-center">
+                <button
+                  @click="openEdit(customer)"
+                  class="text-xs font-medium text-primary-600 hover:text-primary-700"
+                >
+                  ✏️ Editar
+                </button>
+              </td>
             </tr>
           </tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- Modal de edición -->
+    <div v-if="editingCustomer" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-black/40" @click="closeEdit"></div>
+      <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-gray-900">Editar cliente</h3>
+          <button @click="closeEdit" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+        </div>
+
+        <form @submit.prevent="saveCustomer" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">Nombre</label>
+              <input
+                v-model="form.first_name"
+                type="text"
+                class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">Apellido</label>
+              <input
+                v-model="form.last_name"
+                type="text"
+                class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Email *</label>
+            <input
+              v-model="form.email"
+              type="email"
+              required
+              class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Teléfono</label>
+            <input
+              v-model="form.phone"
+              type="tel"
+              placeholder="Ej. 33 1234 5678"
+              class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none"
+            />
+          </div>
+
+          <p v-if="saveError" class="text-xs text-red-600">{{ saveError }}</p>
+
+          <div class="flex gap-2 pt-2">
+            <button
+              type="button"
+              @click="closeEdit"
+              class="flex-1 px-4 py-2 rounded-lg border border-gray-200 text-gray-600 text-sm font-medium hover:bg-gray-50 transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              :disabled="saving"
+              class="flex-1 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium transition-colors disabled:opacity-50"
+            >
+              {{ saving ? 'Guardando...' : 'Guardar' }}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
@@ -59,6 +139,52 @@ useSeoMeta({ title: 'Clientes | Panel Administrativo | PITAYA LAB' })
 
 const loading = ref(true)
 const customers = ref([])
+
+const editingCustomer = ref(null)
+const form = reactive({ first_name: '', last_name: '', email: '', phone: '' })
+const saving = ref(false)
+const saveError = ref('')
+
+function openEdit(customer) {
+  editingCustomer.value = customer
+  form.first_name = customer.first_name || ''
+  form.last_name = customer.last_name || ''
+  form.email = customer.email || ''
+  form.phone = customer.phone || ''
+  saveError.value = ''
+}
+
+function closeEdit() {
+  editingCustomer.value = null
+  saving.value = false
+  saveError.value = ''
+}
+
+async function saveCustomer() {
+  if (!editingCustomer.value) return
+  saving.value = true
+  saveError.value = ''
+  try {
+    const res = await $fetch(`/api/customers/${editingCustomer.value.id}`, {
+      method: 'PUT',
+      body: {
+        first_name: form.first_name,
+        last_name: form.last_name,
+        email: form.email,
+        phone: form.phone,
+      },
+    })
+    if (res?.customer) {
+      const idx = customers.value.findIndex(c => c.id === res.customer.id)
+      if (idx !== -1) customers.value[idx] = res.customer
+    }
+    closeEdit()
+  } catch (e) {
+    saveError.value = e?.data?.message || e?.message || 'Error al guardar el cliente'
+  } finally {
+    saving.value = false
+  }
+}
 
 onMounted(async () => {
   try {
