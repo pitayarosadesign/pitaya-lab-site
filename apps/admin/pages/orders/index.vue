@@ -277,7 +277,8 @@ function pickupDetail(order) {
   const a = order?.shipping_address
   if (!a) return ''
   const carrier = a.shipping_carrier || a.pickup_branch || ''
-  return [carrier, a.shipping_service].filter(Boolean).join(' · ')
+  const carrierService = [carrier, a.shipping_service].filter(Boolean).join(' · ')
+  return [carrierService, a.shipping_branch_name, a.shipping_branch_address].filter(Boolean).join(' · ')
 }
 
 function isPickup(order) {

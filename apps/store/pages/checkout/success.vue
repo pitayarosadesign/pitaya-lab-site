@@ -193,8 +193,10 @@ onMounted(async () => {
       if (data?.shippingMethod) {
         shippingMethod.value = data.shippingMethod
       }
-      if (data?.shippingAddress?.pickup_branch) {
-        pickupCarrier.value = (data.shippingAddress.shipping_carrier || '').replace(/^\w/, (c) => c.toUpperCase())
+      if (data?.shippingAddress?.shipping_carrier || data?.shippingAddress?.shipping_branch_name) {
+        const carrier = (data.shippingAddress.shipping_carrier || '').replace(/^\w/, (c) => c.toUpperCase())
+        const branch = data.shippingAddress.shipping_branch_name || ''
+        pickupCarrier.value = [branch, carrier].filter(Boolean).join(' · ')
       }
       if (data?.notes) {
         orderNotes.value = data.notes

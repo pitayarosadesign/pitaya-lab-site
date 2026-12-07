@@ -406,6 +406,9 @@ export default defineEventHandler(async (event) => {
       ...custom,
       shipping_carrier: session.metadata?.shipping_carrier || '',
       shipping_service: session.metadata?.shipping_service || '',
+      shipping_branch_code: session.metadata?.shipping_branch_code || '',
+      shipping_branch_name: session.metadata?.shipping_branch_name || '',
+      shipping_branch_address: session.metadata?.shipping_branch_address || '',
       neighborhood: session.metadata?.shipping_neighborhood || custom.neighborhood || '',
       cp_validation: cpValidation,
     }
@@ -676,9 +679,14 @@ export default defineEventHandler(async (event) => {
       // recoger cerca de ti, "standard" para envío a domicilio.
       const shippingCarrier = (session.metadata?.shipping_carrier || '').trim()
       const shippingService = (session.metadata?.shipping_service || '').trim()
+      const branchInfo = [
+        (session.metadata?.shipping_branch_code || '').trim(),
+        (session.metadata?.shipping_branch_name || '').trim(),
+        (session.metadata?.shipping_branch_address || '').trim(),
+      ].filter(Boolean).join(' · ')
       const isPickup = !!shippingCarrier || /recoge/i.test(session.metadata?.shipping_method || '')
       const enviaComments = isPickup
-        ? `RECOGE CERCA DE TI: ${[shippingCarrier, shippingService].filter(Boolean).join(' · ') || session.metadata?.shipping_method || 'Paquetería por confirmar'}`.trim()
+        ? `RECOGE CERCA DE TI: ${[shippingCarrier, shippingService, branchInfo].filter(Boolean).join(' · ') || session.metadata?.shipping_method || 'Paquetería por confirmar'}`.trim()
         : ''
 
       const payload: any = {

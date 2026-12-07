@@ -107,6 +107,58 @@ async function quoteRates(carrier: string, payload: any, token: string): Promise
   }
 }
 
+// Busca sucursales de recogida de una paquetería para el CP del cliente.
+// "ocurre" = el paquete se entrega en una sucursal y el cliente lo recoge,
+// por lo que pedimos capacidad de entrega (capacity: 2).
+async function fetchBranches(carrier: string, payload: any, token: string): Promise<any[]> {
+  const body = {
+    carrier,
+    capacity: 2,
+    zipCodeCoverage: payload.destination.postalCode,
+    packages: payload.packages.map((p: any) => ({
+      weight: p.weight,
+      length: p.dimensions.length,
+      height: p.dimensions.height,
+      width: p.dimensions.width,
+    })),
+  }
+  try {
+    const res = await fetch(`${ENVIA_SHIPPING_API}/ship/branches`, {
+      method: 'POST',
+      headers: enviaHeaders(token),
+      body: JSON.stringify(body),
+    })
+    const json = await res.json()
+    // La API reporta fallos con meta: "error" aunque devuelva HTTP 200.
+    if (json?.meta === 'error' || !Array.isArray(json?.data)) return []
+    return json.data
+  } catch {
+    return []
+  }
+}
+
+function normalizeBranch(opt: any, b: any) {
+  const addr = b?.address || {}
+  const street = addr.street || ''
+  const number = addr.number || ''
+  const city = addr.city || addr.locality || ''
+  const state = addr.state || ''
+  const streetLine = [street, number].filter(Boolean).join(' ')
+  const fullAddress = addr.address || [streetLine, city, state].filter(Boolean).join(', ')
+  return {
+    id: b?.branch_code || b?.branch_id || streetLine || b?.reference || '',
+    branchCode: b?.branch_code || b?.branch_id || '',
+    reference: b?.reference || '',
+    name: b?.reference || fullAddress || 'Sucursal',
+    address: fullAddress,
+    carrier: opt.carrier,
+    carrierName: opt.carrierName || opt.carrier,
+    service: opt.service || '',
+    price: opt.price,
+    deliveryEstimate: opt.deliveryEstimate || '',
+  }
+}
+
 // Cotiza el servicio estándar (ground_do) de la paquetería elegida.
 async function quoteStandard(payload: any, token: string) {
   const rates = await quoteRates(STANDARD_METHOD.carrier, payload, token)
@@ -133,10 +185,23 @@ async function quotePickup(payload: any, token: string) {
 
   options.sort((a, b) => a.price - b.price)
 
+  // Hasta 2 sucursales para que el cliente elija dónde recoger, empezando por
+  // la paquetería más barata con cobertura ocurre en el CP.
+  const branches: any[] = []
+  for (const opt of options) {
+    if (branches.length >= 2) break
+    const raw = await fetchBranches(opt.carrier, payload, token)
+    for (const b of raw.slice(0, 2)) {
+      branches.push(normalizeBranch(opt, b))
+      if (branches.length >= 2) break
+    }
+  }
+
   return {
     available: options.length > 0,
     options: options.slice(0, 3),
     cheapest: options[0] || null,
+    branches,
     message: options.length > 0
       ? ''
       : 'No hay puntos de recolección disponibles para tu código postal.',

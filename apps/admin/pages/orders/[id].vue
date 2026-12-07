@@ -385,7 +385,12 @@ const pickupDetail = computed(() => {
     try { data = JSON.parse(data) } catch { return '' }
   }
   const carrier = data.shipping_carrier || data.pickup_branch || ''
-  return [carrier, data.shipping_service].filter(Boolean).join(' · ')
+  const carrierService = [carrier, data.shipping_service].filter(Boolean).join(' · ')
+  return [
+    carrierService,
+    data.shipping_branch_name,
+    data.shipping_branch_address,
+  ].filter(Boolean).join(' · ')
 })
 
 const isPickup = computed(() => {

@@ -124,12 +124,29 @@
                 {{ pickupUnavailableMessage }}
               </p>
 
-              <!-- 📦 Recoge cerca de ti: paquetería más barata disponible para el CP -->
-              <div v-if="selectedMethod === 'pickup' && !pickupUnavailable && pickupCheapest" class="rounded-xl border border-primary-100 bg-primary-50/40 p-4 space-y-2">
-                <p class="text-sm font-semibold text-earth-800">📦 Recoges en la sucursal más cercana de {{ pickupCarrierName }}</p>
-                <p class="text-xs text-earth-500">
-                  Te avisaremos por correo cuando tu paquete esté listo para recoger, con la dirección de la sucursal.
-                </p>
+              <!-- 📦 Recoge cerca de ti: elegir sucursal de recogida -->
+              <div v-if="selectedMethod === 'pickup' && !pickupUnavailable && pickupCheapest" class="rounded-xl border border-primary-100 bg-primary-50/40 p-4 space-y-3">
+                <template v-if="pickupBranches.length">
+                  <p class="text-sm font-semibold text-earth-800">📦 Elige dónde recoger tu pedido</p>
+                  <label
+                    v-for="b in pickupBranches"
+                    :key="b.id"
+                    class="flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors"
+                    :class="selectedBranch?.id === b.id ? 'border-primary-300 bg-white' : 'border-earth-200 bg-white/60 hover:border-primary-200'"
+                  >
+                    <input v-model="selectedBranchId" type="radio" :value="b.id" class="mt-1 text-primary-600 focus:ring-primary-500" />
+                    <span class="text-xs text-earth-700">
+                      <span class="block font-semibold text-earth-900">{{ b.name }}</span>
+                      <span class="block text-earth-500">{{ b.carrierName }} · {{ b.address || 'Sucursal' }}</span>
+                    </span>
+                  </label>
+                </template>
+                <template v-else>
+                  <p class="text-sm font-semibold text-earth-800">📦 Recoges en la sucursal más cercana de {{ pickupCarrierName }}</p>
+                  <p class="text-xs text-earth-500">
+                    Te avisaremos por correo cuando tu paquete esté listo para recoger, con la dirección de la sucursal.
+                  </p>
+                </template>
               </div>
             </div>
           </div>
@@ -274,6 +291,7 @@ const form = reactive({
 })
 
 const selectedMethod = ref('standard')
+const selectedBranchId = ref('')
 const checkoutLoading = ref(false)
 
 // Reglas de envío (fuente única: site_config.shipping vía useShipping).
@@ -295,6 +313,18 @@ const pickupCarrierName = computed(() => {
   return n ? n.replace(/^\w/, (c) => c.toUpperCase()) : 'la paquetería'
 })
 
+// Sucursales de recogida que devuelve el cotizador (hasta 2), y la elegida.
+const pickupBranches = computed(() => quote.value?.methods?.pickup?.branches || [])
+const selectedBranch = computed(() => {
+  if (!selectedBranchId.value) return pickupBranches.value[0] || null
+  return pickupBranches.value.find(b => b.id === selectedBranchId.value) || pickupBranches.value[0] || null
+})
+
+// Al cargar sucursales, preseleccionar la primera (la más barata).
+watch(pickupBranches, (branches) => {
+  if (branches.length && !selectedBranchId.value) selectedBranchId.value = branches[0].id
+})
+
 const shippingMethods = computed(() => [
   {
     key: 'standard',
@@ -310,7 +340,7 @@ const shippingMethods = computed(() => [
     label: 'Recoge cerca de ti',
     typeText: 'Recoge en sucursal de paquetería',
     // Gratis desde point_post_free_min; debajo se cobra la tarifa ocurre de Envía.
-    price: pointPostFreeUnlocked.value ? 0 : (pickupCheapest.value?.price || 0),
+    price: pointPostFreeUnlocked.value ? 0 : (selectedBranch.value?.price ?? pickupCheapest.value?.price ?? 0),
     // Disponibilidad según la cotización de Envía.com para el CP (si aún no
     // se cotiza, se muestra optimista y se confirma al escribir el CP).
     available: quote.value ? quote.value.methods?.pickup?.available !== false : true,
@@ -365,6 +395,7 @@ watch(() => form.postalCode, (cp) => {
   if (quoteTimer) clearTimeout(quoteTimer)
   quote.value = null
   resolvedLocation.value = null
+  selectedBranchId.value = ''
   if (cp.length !== 5) return
   quoteTimer = setTimeout(fetchQuote, 400)
 })
@@ -395,6 +426,7 @@ async function fetchQuote() {
     })
     quote.value = res
     resolvedLocation.value = res.destination || null
+    selectedBranchId.value = ''
     // Si "Recoge cerca de ti" no cubre el CP, forzar Envío a domicilio
     if (res.methods?.pickup?.available === false && selectedMethod.value === 'pickup') {
       selectedMethod.value = 'standard'
@@ -418,8 +450,11 @@ async function handlePay() {
         shippingCost: shippingPrice.value,
         shippingLabel: selectedQuote.value?.label || 'Envío',
         shippingMethod: selectedMethod.value,
-        shippingCarrier: selectedMethod.value === 'pickup' ? (pickupCheapest.value?.carrier || '') : '',
-        shippingService: selectedMethod.value === 'pickup' ? (pickupCheapest.value?.service || '') : '',
+        shippingCarrier: selectedMethod.value === 'pickup' ? (selectedBranch.value?.carrier || pickupCheapest.value?.carrier || '') : '',
+        shippingService: selectedMethod.value === 'pickup' ? (selectedBranch.value?.service || pickupCheapest.value?.service || '') : '',
+        shippingBranchCode: selectedMethod.value === 'pickup' ? (selectedBranch.value?.branchCode || '') : '',
+        shippingBranchName: selectedMethod.value === 'pickup' ? (selectedBranch.value?.name || '') : '',
+        shippingBranchAddress: selectedMethod.value === 'pickup' ? (selectedBranch.value?.address || '') : '',
         customerEmail: form.email,
         orderNote: cart.orderNote || '',
         isGift: form.isGift,

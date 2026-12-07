@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
   )
 
   try {
-    const { items, successUrl, cancelUrl, customerEmail, shippingCost, shippingLabel, shippingMethod, shippingCarrier, shippingService, shippingAddress, orderNote, isGift, giftMessage } = body
+    const { items, successUrl, cancelUrl, customerEmail, shippingCost, shippingLabel, shippingMethod, shippingCarrier, shippingService, shippingAddress, shippingBranchCode, shippingBranchName, shippingBranchAddress, orderNote, isGift, giftMessage } = body
 
     if (!items || items.length === 0) {
       throw createError({ statusCode: 400, message: 'El carrito está vacío' })
@@ -203,6 +203,10 @@ export default defineEventHandler(async (event) => {
         shipping_address: JSON.stringify(shippingAddress || {}).slice(0, 500),
         shipping_carrier: (shippingCarrier || '').slice(0, 60),
         shipping_service: (shippingService || '').slice(0, 60),
+        // Sucursal de recogida elegida (solo en "Recoge cerca de ti").
+        shipping_branch_code: (shippingBranchCode || '').slice(0, 60),
+        shipping_branch_name: (shippingBranchName || '').slice(0, 200),
+        shipping_branch_address: (shippingBranchAddress || '').slice(0, 300),
         // Claves que espera el webhook para validar el CP y armar la dirección
         // de Envía Fulfillment (el JSON `shipping_address` no se parsea ahí).
         shipping_cp: (shippingAddress?.postalCode || '').slice(0, 10),
