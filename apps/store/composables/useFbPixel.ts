@@ -4,23 +4,25 @@
 //   con el mismo event_id para que Meta deduplique. El token vive en el servidor.
 // - userData.email / userData.phone se hashean con SHA-256 (em/ph) para mejorar
 //   la proporción de coincidencias (Dataset Quality).
-export function trackFbEvent(name, params = {}, userData = {}) {
+export function trackFbEvent(name, params = {}, userData = {}, eventId = '') {
   if (!import.meta.client) return
 
-  const eventId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  // event_id determinista (p. ej. "purchase-PIT-1234") cuando el llamador lo
+  // provee; así píxel y CAPI comparten el MISMO id y Meta puede deduplicar.
+  const resolvedEventId = eventId || `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 
   // 1) Píxel del navegador (con eventID para deduplicar contra CAPI)
   const fbq = (window as any).fbq
   if (typeof fbq === 'function') {
     try {
-      fbq('track', name, params, { eventID: eventId })
+      fbq('track', name, params, { eventID: resolvedEventId })
     } catch (e) {
       console.warn('fbq track error:', e.message)
     }
   }
 
   // 2) API de conversiones (server-to-server), fire-and-forget
-  sendToCapi(name, params, eventId, userData)
+  sendToCapi(name, params, resolvedEventId, userData)
 }
 
 async function sendToCapi(name, params, eventId, userData) {

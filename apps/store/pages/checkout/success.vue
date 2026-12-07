@@ -127,6 +127,11 @@ const shippingMethod = ref('')
 const pickupCarrier = ref('')
 const orderNotes = ref('')
 
+// ✅ Indica si el pago está confirmado (status === 'confirmed' en la orden).
+const orderConfirmed = ref(false)
+// 💰 Total autoritativo de la orden (MXN) desde /api/checkout/session.
+const orderTotal = ref(0)
+
 // 💬 Enlace de WhatsApp para continuar personalización / soporte del pedido
 const personalizationWhatsappLink = computed(() => {
   const order = orderNumber.value && orderNumber.value !== 'PIT-XXXX' ? orderNumber.value : ''
@@ -178,48 +183,91 @@ onMounted(async () => {
   let purchasePhone = ''
 
   if (sessionId) {
-    try {
-      const { data } = await $fetch(`/api/checkout/session?session_id=${sessionId}`)
-      if (data?.orderNumber) {
-        orderNumber.value = data.orderNumber
+    // El webhook de Stripe (que crea/confirma la orden) puede tardar unos
+    // segundos tras la redirección. Reintentamos un par de veces para ligar el
+    // evento al número PIT-xxxx una vez que el pago esté confirmado.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const { data } = await $fetch(`/api/checkout/session?session_id=${sessionId}`)
+        if (data?.orderNumber) {
+          orderNumber.value = data.orderNumber
+        }
+        if (data?.customerEmail) {
+          customerEmail.value = data.customerEmail
+          purchaseEmail = data.customerEmail
+        }
+        if (data?.shippingAddress?.phone) {
+          purchasePhone = data.shippingAddress.phone
+        }
+        if (data?.shippingMethod) {
+          shippingMethod.value = data.shippingMethod
+        }
+        if (data?.shippingAddress?.shipping_carrier || data?.shippingAddress?.shipping_branch_name) {
+          const carrier = (data.shippingAddress.shipping_carrier || '').replace(/^\w/, (c) => c.toUpperCase())
+          const branch = data.shippingAddress.shipping_branch_name || ''
+          pickupCarrier.value = [branch, carrier].filter(Boolean).join(' · ')
+        }
+        if (data?.notes) {
+          orderNotes.value = data.notes
+        }
+        if (data?.total != null) {
+          orderTotal.value = Number(data.total)
+        }
+
+        // Orden confirmada y con número real: salimos del reintento.
+        if (/^PIT-\d+$/i.test(orderNumber.value) && data?.status === 'confirmed') {
+          orderConfirmed.value = true
+          break
+        }
+      } catch (e) {
+        console.warn('No se pudo obtener el número de orden')
       }
-      if (data?.customerEmail) {
-        customerEmail.value = data.customerEmail
-        purchaseEmail = data.customerEmail
+
+      if (attempt < 2) {
+        await new Promise(resolve => setTimeout(resolve, 1500))
       }
-      if (data?.shippingAddress?.phone) {
-        purchasePhone = data.shippingAddress.phone
-      }
-      if (data?.shippingMethod) {
-        shippingMethod.value = data.shippingMethod
-      }
-      if (data?.shippingAddress?.shipping_carrier || data?.shippingAddress?.shipping_branch_name) {
-        const carrier = (data.shippingAddress.shipping_carrier || '').replace(/^\w/, (c) => c.toUpperCase())
-        const branch = data.shippingAddress.shipping_branch_name || ''
-        pickupCarrier.value = [branch, carrier].filter(Boolean).join(' · ')
-      }
-      if (data?.notes) {
-        orderNotes.value = data.notes
-      }
-    } catch (e) {
-      console.warn('No se pudo obtener el número de orden')
     }
   }
 
-  // 📊 Facebook Pixel - Purchase (con em/ph para mejor coincidencia)
-  trackFbEvent(
-    'Purchase',
-    {
-      content_ids: purchaseContentIds,
-      content_type: 'product',
-      value: purchaseValue,
-      currency: 'MXN',
-    },
-    {
-      email: purchaseEmail || undefined,
-      phone: purchasePhone || undefined,
+  // 📊 Facebook Pixel - Purchase (con em/ph para mejor coincidencia).
+  // Se envía UNA sola vez por pedido:
+  //   1) solo si el pago está confirmado y ligado a un PIT-xxxx real;
+  //   2) event_id determinista (purchase-<orderNumber>) compartido entre píxel
+  //      y CAPI para que Meta deduplique;
+  //   3) se guarda en localStorage que ya se envió, para que recargar o volver
+  //      a /checkout/success no genere otro evento.
+  const isRealOrder = /^PIT-\d+$/i.test(orderNumber.value)
+  const purchaseDedupeKey = isRealOrder ? `fb_purchase_sent_${orderNumber.value}` : ''
+
+  let alreadySent = false
+  try {
+    alreadySent = !!localStorage.getItem(purchaseDedupeKey)
+  } catch {
+    // localStorage no disponible (modo privado): confiamos en el event_id
+    // determinista para que Meta deduplique.
+  }
+
+  if (isRealOrder && orderConfirmed.value && !alreadySent) {
+    trackFbEvent(
+      'Purchase',
+      {
+        content_ids: purchaseContentIds,
+        content_type: 'product',
+        value: orderTotal.value > 0 ? orderTotal.value : purchaseValue,
+        currency: 'MXN',
+      },
+      {
+        email: purchaseEmail || undefined,
+        phone: purchasePhone || undefined,
+      },
+      `purchase-${orderNumber.value}`
+    )
+    try {
+      localStorage.setItem(purchaseDedupeKey, '1')
+    } catch {
+      // ignorar si no se puede persistir
     }
-  )
+  }
 
   // ⭐ Google Customer Reviews - Cargar widget de encuesta
   loadGoogleCustomerReviews()
