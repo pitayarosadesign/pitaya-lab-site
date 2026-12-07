@@ -33,7 +33,7 @@
 
       <!-- Contenido + Footer en flex col -->
       <div class="flex flex-col h-[calc(100%-73px)]">
-        <!-- 🚚 Barra de progreso doble hito ($299 Punto / $699 domicilio) -->
+        <!-- 🚚 Barra de progreso doble hito ($299 recoge / $699 domicilio) -->
         <div v-if="cart.hasItems" class="px-6 pt-4 pb-2">
           <div class="rounded-xl p-3" :class="freeShippingUnlocked ? 'bg-green-50' : 'bg-primary-50/70'">
             <p class="text-xs font-medium leading-snug" :class="freeShippingUnlocked ? 'text-green-700' : 'text-primary-700'">
@@ -211,11 +211,11 @@
             <span class="text-lg font-bold text-earth-900">${{ cart.formattedTotal }}</span>
           </div>
 
-          <!-- 📍 Mini-validador de C.P. (cobertura PuntoPost) -->
+          <!-- 📍 Mini-validador de C.P. (cobertura de recogida) -->
           <div class="mb-2">
             <template v-if="showCpInput">
               <label for="cart-cp" class="block text-[11px] text-earth-400 mb-1">
-                📍 Verifica cobertura PuntoPost (${{ pointPostFreeMin }} envío gratis):
+                📍 Verifica cobertura de recogida (${{ pointPostFreeMin }} envío gratis):
               </label>
               <div class="flex items-center gap-2">
                 <input
@@ -447,12 +447,12 @@ const progressTitle = computed(() => {
   const homeGap = fmt(home - s)
 
   if (cov == null) {
-    if (s < point) return `🚚 ¡Te faltan $${fmt(point - s)} para envío GRATIS en Punto de Entrega! (sujeto a cobertura de C.P.)`
-    return `🎉 ¡Desbloqueaste envío GRATIS en Punto de Entrega! (según C.P.) · Agrega $${homeGap} para envío gratis a domicilio.`
+    if (s < point) return `🚚 ¡Te faltan $${fmt(point - s)} para envío GRATIS con recogida en sucursal! (sujeto a cobertura de C.P.)`
+    return `🎉 ¡Desbloqueaste envío GRATIS con recogida en sucursal! (según C.P.) · Agrega $${homeGap} para envío gratis a domicilio.`
   }
   if (cov === true) {
-    if (s < point) return `🚚 ¡Te faltan $${fmt(point - s)} para envío GRATIS en PuntoPost (C.P. ${shippingPostalCode.value})!`
-    return `🎉 ¡Tienes envío GRATIS en PuntoPost! Agrega $${homeGap} más para envío gratis a domicilio.`
+    if (s < point) return `🚚 ¡Te faltan $${fmt(point - s)} para envío GRATIS con recogida en sucursal (C.P. ${shippingPostalCode.value})!`
+    return `🎉 ¡Tienes envío GRATIS con recogida en sucursal! Agrega $${homeGap} más para envío gratis a domicilio.`
   }
   return `🚚 ¡Te faltan $${homeGap} para envío GRATIS a domicilio!`
 })
@@ -470,16 +470,16 @@ const shippingLine = computed(() => {
   if (s >= home) return { main: 'Gratis', sub: '', green: true }
   if (cov == null) {
     if (s < point) return { main: `Desde $${fmt(pp)} · según cobertura de C.P.`, sub: '', green: false }
-    return { main: `Gratis en Punto (según C.P.) · $${fmt(homeFee)} domicilio`, sub: '', green: false }
+    return { main: `Gratis en sucursal (según C.P.) · $${fmt(homeFee)} domicilio`, sub: '', green: false }
   }
   if (cov === true) {
-    if (s < point) return { main: `$${fmt(pp)} (PuntoPost) · $${fmt(homeFee)} (Domicilio)`, sub: '', green: false }
-    return { main: 'Gratis (PuntoPost)', sub: `o $${fmt(homeFee)} a domicilio`, green: true }
+    if (s < point) return { main: `$${fmt(pp)} (Sucursal) · $${fmt(homeFee)} (Domicilio)`, sub: '', green: false }
+    return { main: 'Gratis (Sucursal)', sub: `o $${fmt(homeFee)} a domicilio`, green: true }
   }
   return { main: `$${fmt(homeFee)} (Domicilio)`, sub: '', green: false }
 })
 
-// ---------- Badge de upsell "envío gratis en punto" ----------
+// ---------- Badge de upsell "envío gratis en sucursal" ----------
 const pointGap = computed(() => Math.max(0, pointPostFreeMin.value - subtotal.value))
 function upsellFreeShip(p) {
   return pointGap.value > 0 && shippingCoverage.value !== false && Number(p.price) >= pointGap.value

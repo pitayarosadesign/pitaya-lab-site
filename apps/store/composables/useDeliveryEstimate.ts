@@ -31,7 +31,7 @@ export interface DeliveryEstimateConfig {
   /** Copys configurables */
   backorderNote: string
   cutoffNote: string
-  /** Mostrar badge de recolección local / Punto Post */
+  /** Mostrar badge de recolección local / entrega en sucursal */
   localPickupEnabled: boolean
 }
 

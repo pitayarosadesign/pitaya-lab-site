@@ -3,7 +3,7 @@
  * ===============================================
  * Expone las reglas de envío de `site_config.shipping` (cargadas por el
  * `useSiteConfigStore`) junto con los cálculos derivados (progreso hacia el
- * envío gratis, "te faltan $X", costo estándar y mínimo de Punto Post).
+ * envío gratis, "te faltan $X", costo estándar y mínimo de recogida en sucursal).
  *
  * Carrito, checkout y ficha de producto DEBEN usar estos mismos valores para
  * que el mensaje y el cálculo sean idénticos en toda la tienda.
