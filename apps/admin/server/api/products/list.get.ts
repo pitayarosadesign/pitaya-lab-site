@@ -48,6 +48,7 @@ export default defineEventHandler(async (event) => {
         stock: p.stock,
         image,
         is_active: p.is_active,
+        is_kit: p.is_kit,
       }
     }))
 

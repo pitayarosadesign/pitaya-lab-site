@@ -81,7 +81,7 @@ export default defineEventHandler(async (event) => {
   if (productIds.length > 0) {
     const { data: prods, error: prodErr } = await supabaseAdmin
       .from('products')
-      .select('id, name, slug, price, product_images(url, is_primary, sort_order)')
+      .select('id, name, slug, price, is_kit, product_images(url, is_primary, sort_order)')
       .in('id', productIds)
     if (prodErr) {
       console.error('Error leyendo productos para newsletter:', prodErr)
@@ -97,6 +97,7 @@ export default defineEventHandler(async (event) => {
           slug: p.slug,
           price: p.price,
           image: sorted[0]?.url || null,
+          is_kit: p.is_kit,
         }
       }
     }
@@ -136,7 +137,7 @@ export default defineEventHandler(async (event) => {
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${BRAND.earth.border};border-radius:12px;overflow:hidden;background:#ffffff;">
             <tr><td>${imgHtml}</td></tr>
             <tr><td style="padding:14px 16px;">
-              <div style="font-family:Arial,sans-serif;font-size:14px;font-weight:bold;color:${BRAND.earth.dark};line-height:1.3;">${escapeHtml(p.name)}</div>
+              <div style="font-family:Arial,sans-serif;font-size:14px;font-weight:bold;color:${BRAND.earth.dark};line-height:1.3;">${escapeHtml(p.name)}${p.is_kit ? ' <span style="font-size:10px;font-weight:bold;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;padding:2px 6px;border-radius:6px;vertical-align:middle;">KIT</span>' : ''}</div>
               <div style="font-family:Arial,sans-serif;font-size:15px;font-weight:bold;color:${BRAND.green.base};margin-top:6px;">${formatPrice(p.price)}</div>
               <a href="${link}" target="_blank" rel="noopener" style="display:inline-block;margin-top:12px;background:${BRAND.green.base};color:#ffffff;text-decoration:none;font-family:Arial,sans-serif;font-size:12px;font-weight:bold;padding:9px 16px;border-radius:999px;">Ver producto</a>
             </td></tr>

@@ -313,7 +313,10 @@
                     <img v-if="p.image" :src="p.image" :alt="p.name" class="w-8 h-8 rounded object-cover flex-shrink-0" />
                     <span v-else class="w-8 h-8 rounded bg-gray-100 flex-shrink-0"></span>
                     <span class="flex-1 min-w-0">
-                      <span class="block text-xs font-medium text-gray-800 truncate">{{ p.name }}</span>
+                      <span class="flex items-center gap-1">
+                        <span class="block text-xs font-medium text-gray-800 truncate">{{ p.name }}</span>
+                        <span v-if="p.is_kit" class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-bold border border-amber-200 flex-shrink-0">KIT</span>
+                      </span>
                       <span class="block text-xs text-gray-500">{{ formatPrice(p.price) }}</span>
                     </span>
                     <span v-if="isProductSelected(p.id)" class="text-primary-600 text-sm">✓</span>
@@ -336,7 +339,10 @@
                     <img v-if="p.image" :src="p.image" :alt="p.name" class="w-full h-20 object-cover" />
                     <div v-else class="w-full h-20 bg-gray-100"></div>
                     <div class="p-2">
-                      <div class="text-xs font-semibold text-gray-800 truncate">{{ p.name }}</div>
+                      <div class="flex items-center gap-1">
+                        <div class="text-xs font-semibold text-gray-800 truncate">{{ p.name }}</div>
+                        <span v-if="p.is_kit" class="px-1 py-0.5 rounded bg-amber-50 text-amber-700 text-[9px] font-bold border border-amber-200 flex-shrink-0">KIT</span>
+                      </div>
                       <div class="text-xs font-bold text-green-700">{{ formatPrice(p.price) }}</div>
                       <div class="text-[10px] text-green-700 font-semibold mt-1">Ver producto</div>
                     </div>
@@ -425,7 +431,7 @@ async function loadAvailableProducts() {
   if (availableProducts.value.length || productsLoading.value) return
   productsLoading.value = true
   try {
-    const res = await $fetch('/api/products/list?excludeKits=true')
+    const res = await $fetch('/api/products/list')
     availableProducts.value = (Array.isArray(res) ? res : res?.products || []).filter(p => p.is_active !== false)
   } catch (e) {
     console.error('Error cargando productos:', e)
