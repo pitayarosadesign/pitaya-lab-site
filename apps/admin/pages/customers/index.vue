@@ -355,9 +355,41 @@
             </div>
           </div>
 
+          <!-- Destinatarios -->
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Destinatarios</label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                @click="newsletterForm.audience = 'all'"
+                class="flex-1 px-3 py-2 rounded-lg border text-sm text-left transition-colors"
+                :class="newsletterForm.audience === 'all' ? 'border-primary-400 bg-primary-50 text-primary-700' : 'border-gray-200 text-gray-600 hover:border-gray-300'"
+              >
+                Todos los clientes
+              </button>
+              <button
+                type="button"
+                @click="newsletterForm.audience = 'new'"
+                :disabled="!newsletterHistory?.lastCampaign"
+                class="flex-1 px-3 py-2 rounded-lg border text-sm text-left transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                :class="newsletterForm.audience === 'new' ? 'border-primary-400 bg-primary-50 text-primary-700' : 'border-gray-200 text-gray-600 hover:border-gray-300'"
+              >
+                Solo no enviados (última campaña)
+              </button>
+            </div>
+            <p v-if="newsletterHistory?.lastCampaign" class="text-xs text-gray-500 mt-2">
+              Última campaña: «{{ newsletterHistory.lastCampaign.subject }}» ·
+              {{ formatDate(newsletterHistory.lastCampaign.sent_at || newsletterHistory.lastCampaign.created_at) }} ·
+              {{ newsletterHistory.lastCampaign.recipient_count }} enviados
+            </p>
+            <p v-else class="text-xs text-gray-400 mt-2">Aún no hay campañas enviadas.</p>
+          </div>
+
           <p class="text-xs text-gray-500">
-            Se enviará a <strong class="text-gray-700">{{ newsletterRecipients }}</strong> clientes con correo
-            registrado (los que se dieron de baja se omiten). Cada correo incluye enlace de baja.
+            Se enviará a <strong class="text-gray-700">{{ audiencePreviewCount ?? '—' }}</strong> clientes
+            <template v-if="newsletterForm.audience === 'new'">que no recibieron la última campaña</template>
+            <template v-else>con correo registrado</template>
+            (los dados de baja se omiten). Cada correo incluye enlace de baja.
           </p>
 
           <p v-if="newsletterError" class="text-xs text-red-600">{{ newsletterError }}</p>
@@ -406,12 +438,13 @@ const createError = ref('')
 
 // ---------- Newsletter ----------
 const showNewsletterModal = ref(false)
-const newsletterForm = reactive({ subject: '', intro: '', heroImage: '', productIds: [] })
+const newsletterForm = reactive({ subject: '', intro: '', heroImage: '', productIds: [], audience: 'all' })
 const sendingNewsletter = ref(false)
 const newsletterError = ref('')
 const newsletterResult = ref('')
 const availableProducts = ref([])
 const productsLoading = ref(false)
+const newsletterHistory = ref(null)
 
 const newsletterRecipients = computed(() =>
   customers.value.filter(c => c.email && !c.unsubscribed_at).length
@@ -423,8 +456,18 @@ const selectedProducts = computed(() =>
     .filter(Boolean)
 )
 
+const audiencePreviewCount = computed(() => {
+  if (newsletterForm.audience === 'new') return newsletterHistory.value?.newSinceLastCount ?? null
+  return newsletterRecipients.value
+})
+
 function formatPrice(n) {
   return `$${Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+function formatDate(iso) {
+  if (!iso) return '—'
+  return new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 async function loadAvailableProducts() {
@@ -437,6 +480,15 @@ async function loadAvailableProducts() {
     console.error('Error cargando productos:', e)
   } finally {
     productsLoading.value = false
+  }
+}
+
+async function loadNewsletterHistory() {
+  try {
+    newsletterHistory.value = await $fetch('/api/customers/newsletter-history')
+  } catch (e) {
+    console.error('Error cargando historial de newsletter:', e)
+    newsletterHistory.value = null
   }
 }
 
@@ -455,10 +507,12 @@ function openNewsletter() {
   newsletterForm.intro = ''
   newsletterForm.heroImage = ''
   newsletterForm.productIds = []
+  newsletterForm.audience = 'all'
   newsletterError.value = ''
   newsletterResult.value = ''
   showNewsletterModal.value = true
   loadAvailableProducts()
+  loadNewsletterHistory()
 }
 
 function closeNewsletter() {
@@ -480,6 +534,7 @@ async function sendNewsletter() {
         intro: newsletterForm.intro,
         heroImage: newsletterForm.heroImage,
         productIds: newsletterForm.productIds,
+        audience: newsletterForm.audience,
       },
     })
     if (res?.sent) {

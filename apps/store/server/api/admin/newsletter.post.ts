@@ -2,10 +2,10 @@ import { createClient } from '@supabase/supabase-js'
 import { Resend } from 'resend'
 import { emailLayout, BRAND } from '../../utils/emailLayout'
 
-// ✉️ Envía una newsletter a todos los clientes (excepto los dados de baja).
-// Llamado por el panel admin vía el proxy /api/customers/newsletter.
-// Body: { subject, intro, heroImage?, productIds? }
-// Cada destinatario recibe su propio correo (con enlace de baja personalizado).
+// ✉️ Envía una newsletter a los clientes.
+// Body: { subject, intro, heroImage?, productIds?, audience? }
+//   audience: 'all' (default) | 'new' (solo quienes no recibieron la última campaña)
+// Registra la campaña y sus destinatarios para poder filtrar "no enviados".
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
 
@@ -18,6 +18,7 @@ export default defineEventHandler(async (event) => {
   const intro = String(body?.intro || body?.body || '').trim()
   const heroImage = String(body?.heroImage || '').trim()
   const productIds = Array.isArray(body?.productIds) ? body.productIds.map(String) : []
+  const audience = body?.audience === 'new' ? 'new' : 'all'
 
   if (!subject) return { error: 'El asunto es obligatorio.', sent: false }
   if (!intro && productIds.length === 0) {
@@ -49,10 +50,10 @@ export default defineEventHandler(async (event) => {
     console.error('Error leyendo email_config:', e)
   }
 
-  // Destinatarios: todos los clientes con email que no se hayan dado de baja.
-  const { data: customers, error } = await supabaseAdmin
+  // Destinatarios base: todos los clientes con email que no se hayan dado de baja.
+  let { data: customers, error } = await supabaseAdmin
     .from('customers')
-    .select('email')
+    .select('id, email')
     .is('unsubscribed_at', null)
     .not('email', 'is', null)
 
@@ -61,15 +62,33 @@ export default defineEventHandler(async (event) => {
     return { error: error.message, sent: false }
   }
 
-  // Deduplica y valida emails.
+  // Deduplica y valida emails (conservando el id del cliente).
   const seen = new Set<string>()
-  const recipients: string[] = []
+  let recipients: { id: string; email: string }[] = []
   for (const c of (customers || []) as any[]) {
     const email = String(c?.email || '').trim().toLowerCase()
     if (!email || seen.has(email)) continue
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue
     seen.add(email)
-    recipients.push(email)
+    recipients.push({ id: c.id, email })
+  }
+
+  // Filtro "solo no enviados de la última campaña".
+  if (audience === 'new') {
+    const { data: lastCampaign } = await supabaseAdmin
+      .from('newsletter_campaigns')
+      .select('id')
+      .order('created_at', { ascending: false })
+      .limit(1)
+    const lastId = lastCampaign?.[0]?.id
+    if (lastId) {
+      const { data: sentRows } = await supabaseAdmin
+        .from('newsletter_recipients')
+        .select('customer_id')
+        .eq('campaign_id', lastId)
+      const sentIds = new Set((sentRows || []).map(r => r.customer_id))
+      recipients = recipients.filter(r => !sentIds.has(r.id))
+    }
   }
 
   if (recipients.length === 0) {
@@ -165,12 +184,13 @@ export default defineEventHandler(async (event) => {
   const BATCH_SIZE = 100
   let sentCount = 0
   const errors: string[] = []
+  const sentEmails: { id: string; email: string }[] = []
 
   for (let i = 0; i < recipients.length; i += BATCH_SIZE) {
     const chunk = recipients.slice(i, i + BATCH_SIZE)
 
-    const emails = chunk.map((email) => {
-      const unsubLink = `${unsubBase}?email=${encodeURIComponent(email)}`
+    const emails = chunk.map((r) => {
+      const unsubLink = `${unsubBase}?email=${encodeURIComponent(r.email)}`
       const personalizedBody = `
         ${newsletterBody}
         <div style="margin-top:24px;padding-top:16px;border-top:1px solid ${BRAND.earth.border};">
@@ -183,7 +203,7 @@ export default defineEventHandler(async (event) => {
       `
       return {
         from,
-        to: email,
+        to: r.email,
         replyTo: contactEmail,
         subject,
         html: emailLayout({
@@ -200,6 +220,8 @@ export default defineEventHandler(async (event) => {
         errors.push(result.error?.message || JSON.stringify(result.error))
       } else {
         sentCount += (result?.data || []).length
+        // Con validación "strict", si el lote fue aceptado, todos los del chunk salieron.
+        sentEmails.push(...chunk)
       }
     } catch (e: any) {
       errors.push(e?.message || String(e))
@@ -210,10 +232,43 @@ export default defineEventHandler(async (event) => {
     return { error: `No se pudo enviar: ${errors.join('; ')}`, sent: false }
   }
 
+  // Registra la campaña y sus destinatarios (para filtro "no enviados" y Fase 2).
+  let campaignId: string | null = null
+  try {
+    const { data: campaign, error: campErr } = await supabaseAdmin
+      .from('newsletter_campaigns')
+      .insert({
+        subject,
+        intro: intro || null,
+        hero_image: heroImage || null,
+        product_ids: productIds,
+        status: 'sent',
+        recipient_count: sentCount,
+        sent_at: new Date().toISOString(),
+      })
+      .select('id')
+      .single()
+
+    if (campErr) throw campErr
+    campaignId = campaign.id
+
+    const recipientRows = sentEmails.map(r => ({
+      campaign_id: campaignId,
+      customer_id: r.id,
+      email: r.email,
+    }))
+    const { error: recErr } = await supabaseAdmin.from('newsletter_recipients').insert(recipientRows)
+    if (recErr) throw recErr
+  } catch (e: any) {
+    console.error('Error registrando campaña/destinatarios:', e)
+    // El correo ya salió; devolvemos éxito con una advertencia de registro.
+  }
+
   return {
     sent: true,
     count: sentCount,
     total: recipients.length,
+    campaignId,
     errors: errors.length ? errors : undefined,
   }
 })
