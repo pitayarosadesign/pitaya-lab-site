@@ -15,7 +15,8 @@
         <ProductCard
           v-for="product in products"
           :key="product.id"
-          :product-name="`${product.name} ${product.subtitle ? '– ' + product.subtitle : ''}`"
+          :product-name="product.name"
+          :subtitle="product.subtitle"
           :short-description="product.description"
           :image-url="product.image"
           :amazon-link="product.amazonLink"

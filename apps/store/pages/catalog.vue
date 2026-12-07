@@ -255,7 +255,8 @@
             :key="product.id"
           >
             <ProductCard
-              :product-name="`${product.name}${product.subtitle ? ' – ' + product.subtitle : ''}`"
+              :product-name="product.name"
+              :subtitle="product.subtitle"
               :short-description="`${product.description}${product.size ? ' (' + product.size + ')' : ''}`"
               :image-url="productDisplayImage(product)"
               :amazon-link="product.amazonLink"

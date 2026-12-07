@@ -783,7 +783,8 @@
             <ProductCard
               v-for="rp in relatedProducts"
               :key="rp.id"
-              :product-name="`${rp.name}${rp.subtitle ? ' – ' + rp.subtitle : ''}`"
+              :product-name="rp.name"
+              :subtitle="rp.subtitle"
               :short-description="rp.description || ''"
               :image-url="rp.image"
               :amazon-link="rp.amazonLink"

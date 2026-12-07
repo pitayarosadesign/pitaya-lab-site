@@ -104,12 +104,13 @@
         <span class="text-earth-400 font-normal">({{ reviewCount }})</span>
       </NuxtLink>
 
-      <!-- Descripción corta -->
+      <!-- Subtítulo (reemplaza la descripción larga, que se cortaba) -->
       <p
-        class="text-sm text-earth-500 mb-3 line-clamp-2 flex-grow"
+        v-if="subtitle || shortDescription"
+        class="text-sm text-earth-600 mb-3 line-clamp-2 flex-grow"
         itemprop="description"
       >
-        {{ shortDescription }}
+        {{ subtitle || shortDescription }}
       </p>
 
       <!-- 🌸 Fragancias disponibles (deduplicadas por perfil de aroma) -->
@@ -146,7 +147,7 @@
       </div>
 
       <!-- Botones de acción -->
-      <div class="mt-auto space-y-2">
+      <div class="mt-auto pt-3 space-y-2">
         <!-- Agotado -->
         <button
           v-if="isSoldOut"
@@ -235,6 +236,10 @@ const props = defineProps({
   shortDescription: {
     type: String,
     required: true
+  },
+  subtitle: {
+    type: String,
+    default: ''
   },
   imageUrl: {
     type: String,
