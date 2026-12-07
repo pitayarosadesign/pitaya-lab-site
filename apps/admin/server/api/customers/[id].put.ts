@@ -20,6 +20,7 @@ export default defineEventHandler(async (event) => {
   const first_name = String(body.first_name || '').trim()
   const last_name = String(body.last_name || '').trim()
   const phone = String(body.phone || '').trim()
+  const notes = String(body.notes || '').trim()
 
   if (!email) {
     throw createError({ statusCode: 400, message: 'El email es obligatorio.' })
@@ -34,14 +35,24 @@ export default defineEventHandler(async (event) => {
     { auth: { persistSession: false, autoRefreshToken: false } }
   )
 
+  const updates: Record<string, any> = {
+    email,
+    first_name: first_name || null,
+    last_name: last_name || null,
+    phone: phone || null,
+    notes: notes || null,
+  }
+
+  // Domicilio: solo se sobrescribe si el formulario lo envió explícitamente
+  // (así no aplanamos direcciones estructuradas de Stripe sin editarlas).
+  if (body.address !== undefined) {
+    const address = String(body.address || '').trim()
+    updates.shipping_address = address ? { line1: address } : null
+  }
+
   const { data, error } = await supabaseAdmin
     .from('customers')
-    .update({
-      email,
-      first_name: first_name || null,
-      last_name: last_name || null,
-      phone: phone || null,
-    })
+    .update(updates)
     .eq('id', id)
     .select('*')
     .single()
