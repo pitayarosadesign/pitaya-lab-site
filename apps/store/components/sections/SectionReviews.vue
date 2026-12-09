@@ -116,7 +116,7 @@ onMounted(loadReviews)
 .marquee-track {
   display: flex;
   width: max-content;
-  animation: marquee 45s linear infinite;
+  animation: marquee 25s linear infinite;
 }
 
 .marquee:hover .marquee-track {
@@ -132,6 +132,13 @@ onMounted(loadReviews)
 .review-card {
   flex-shrink: 0;
   width: 340px;
+}
+
+.review-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
 }
 
 @keyframes marquee {
