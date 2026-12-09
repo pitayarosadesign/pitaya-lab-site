@@ -163,6 +163,21 @@ export const useCartStore = defineStore('cart', {
         value: Math.round(item.price * item.quantity * 100) / 100,
         currency: 'MXN',
       })
+
+      // 📈 Google Ads - conversión "Google Shopping App Add To Cart".
+      // Valor = precio de la variante × cantidad agregada (no un valor fijo).
+      try {
+        const gtag = (window as any).gtag
+        if (typeof gtag === 'function') {
+          gtag('event', 'conversion', {
+            send_to: 'AW-16871775485/pVuHCK3A2KEaEP25i-0-',
+            value: Math.round(item.price * item.quantity * 100) / 100,
+            currency: 'MXN',
+          })
+        }
+      } catch (e) {
+        console.warn('Google Ads AddToCart conversion error:', e)
+      }
     },
 
     removeItem(itemId: string, variantId?: string) {
