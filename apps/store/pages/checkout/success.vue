@@ -269,6 +269,39 @@ onMounted(async () => {
     }
   }
 
+  // 📈 Google Ads - conversión "Google Shopping App Purchase".
+  // Reutiliza el guard de Meta: solo pedido real PIT-xxxx confirmado, una vez
+  // por pedido. Guard propio (gads_...) para no acoplarse a si Meta se envió.
+  const gadsDedupeKey = isRealOrder ? `gads_purchase_sent_${orderNumber.value}` : ''
+
+  let gadsAlreadySent = false
+  try {
+    gadsAlreadySent = !!localStorage.getItem(gadsDedupeKey)
+  } catch {
+    // localStorage no disponible: transaction_id ya deduplica del lado de Google.
+  }
+
+  if (isRealOrder && orderConfirmed.value && !gadsAlreadySent) {
+    try {
+      const gtag = window.gtag
+      if (typeof gtag === 'function') {
+        gtag('event', 'conversion', {
+          send_to: 'AW-16871775485/OFjgCKHA2KEaEP25i-0-',
+          value: orderTotal.value > 0 ? orderTotal.value : purchaseValue,
+          currency: 'MXN',
+          transaction_id: orderNumber.value,
+        })
+        try {
+          localStorage.setItem(gadsDedupeKey, '1')
+        } catch {
+          // ignorar si no se puede persistir
+        }
+      }
+    } catch (e) {
+      console.warn('Google Ads conversion error:', e.message)
+    }
+  }
+
   // ⭐ Google Customer Reviews - Cargar widget de encuesta
   loadGoogleCustomerReviews()
 })
