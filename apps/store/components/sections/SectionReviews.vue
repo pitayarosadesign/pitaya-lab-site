@@ -1,7 +1,7 @@
 <template>
-  <section class="py-20 bg-white">
+  <section v-if="reviews.length" class="py-20 bg-white overflow-hidden">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="text-center mb-14">
+      <div class="text-center mb-12">
         <span class="text-amber-600 font-semibold text-sm uppercase tracking-wider">Reseñas</span>
         <h2 class="text-3xl md:text-4xl font-serif font-bold text-earth-900 mt-2 mb-4">
           {{ content.title || 'Lo que dicen nuestros clientes' }}
@@ -10,33 +10,25 @@
           {{ content.subtitle }}
         </p>
       </div>
+    </div>
 
-      <!-- Carrusel horizontal -->
-      <div class="relative">
-        <button
-          v-if="reviews.length > 3"
-          @click="scrollReviews(-1)"
-          class="absolute -left-4 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-white border border-earth-200 shadow-lg hover:bg-primary-50 hover:border-primary-300 flex items-center justify-center text-earth-600 hover:text-primary-600 transition-all"
-          aria-label="Ver reseñas anteriores"
-        >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-          </svg>
-        </button>
-
+    <!-- Cintilla animada de reseñas aprobadas -->
+    <div class="marquee">
+      <div class="marquee-track">
         <div
-          ref="reviewsContainer"
-          class="flex gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-4 scrollbar-thin scrollbar-thumb-earth-200 scrollbar-track-earth-50"
-          style="scrollbar-width: thin;"
+          v-for="copy in 2"
+          :key="copy"
+          class="marquee-group"
+          :aria-hidden="copy === 2 ? 'true' : undefined"
         >
-          <div
+          <article
             v-for="(review, index) in reviews"
-            :key="index"
-            class="flex-shrink-0 w-full sm:w-[380px] md:w-[400px] snap-start bg-white rounded-2xl border border-earth-100 shadow-sm hover:shadow-lg transition-all overflow-hidden flex flex-col"
+            :key="`${copy}-${index}`"
+            class="review-card bg-white rounded-2xl border border-earth-100 shadow-sm overflow-hidden flex flex-col"
           >
             <div v-if="review.image" class="aspect-[4/3] overflow-hidden bg-earth-50">
               <img
-                :src="useOptimizedImage(review.image, { width: 800, quality: 80 })"
+                :src="useOptimizedImage(review.image, { width: 640, quality: 80 })"
                 :alt="`Reseña de ${review.author}`"
                 class="w-full h-full object-cover"
                 loading="lazy"
@@ -60,25 +52,14 @@
                 <div class="w-10 h-10 rounded-full bg-gradient-to-br from-primary-100 to-amber-100 flex items-center justify-center text-primary-700 font-bold text-sm flex-shrink-0">
                   {{ (review.author || '?').charAt(0) }}
                 </div>
-                <div>
-                  <p class="text-sm font-semibold text-earth-800">{{ review.author }}</p>
-                  <p v-if="review.product" class="text-xs text-earth-400">{{ review.product }}</p>
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-earth-800 truncate">{{ review.author }}</p>
+                  <p v-if="review.product" class="text-xs text-earth-400 truncate">{{ review.product }}</p>
                 </div>
               </div>
             </div>
-          </div>
+          </article>
         </div>
-
-        <button
-          v-if="reviews.length > 3"
-          @click="scrollReviews(1)"
-          class="absolute -right-4 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-white border border-earth-200 shadow-lg hover:bg-primary-50 hover:border-primary-300 flex items-center justify-center text-earth-600 hover:text-primary-600 transition-all"
-          aria-label="Ver más reseñas"
-        >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-          </svg>
-        </button>
       </div>
     </div>
   </section>
@@ -93,15 +74,14 @@ const props = defineProps({
 // Cliente Supabase público (anon). Con RLS solo lee las reseñas aprobadas.
 const supabase = useNuxtApp().$supabase
 
-// Reseñas de clientes aprobadas (tabla `reviews`)
-const clientReviews = ref([])
-const loadedClient = ref(false)
+const reviews = ref([])
+const loaded = ref(false)
 
-// Carga las reseñas de clientes APROBADAS desde la tabla `reviews`
-async function loadClientReviews() {
-  if (loadedClient.value) return
-  if (!supabase) return
-  loadedClient.value = true
+// Carga las reseñas APROBADAS desde la tabla `reviews`.
+// Única fuente de verdad: ya no se combina con reseñas manuales del editor.
+async function loadReviews() {
+  if (loaded.value || !supabase) return
+  loaded.value = true
   try {
     const { data } = await supabase
       .from('reviews')
@@ -111,14 +91,13 @@ async function loadClientReviews() {
       .limit(12)
 
     if (data && data.length) {
-      clientReviews.value = data.map(r => ({
+      reviews.value = data.map(r => ({
         author: r.name,
         product: r.product,
         rating: r.rating,
         text: r.comment,
         image: r.image_url,
         created_at: r.created_at,
-        source: 'client',
       }))
     }
   } catch (e) {
@@ -126,25 +105,54 @@ async function loadClientReviews() {
   }
 }
 
-onMounted(loadClientReviews)
-
-const reviews = computed(() => {
-  // Combinar: reseñas manuales (editadas en page_sections) + reseñas aprobadas de clientes
-  const manual = Array.isArray(props.content.items) ? props.content.items : []
-  const combined = [...clientReviews.value, ...manual]
-  return combined
-})
-
-const reviewsContainer = ref(null)
-
-function scrollReviews(direction) {
-  const container = reviewsContainer.value
-  if (!container) return
-  const cardWidth = container.querySelector('.snap-start')?.offsetWidth || 400
-  const gap = 24
-  container.scrollBy({
-    left: direction * (cardWidth + gap),
-    behavior: 'smooth',
-  })
-}
+onMounted(loadReviews)
 </script>
+
+<style scoped>
+.marquee {
+  overflow: hidden;
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 45s linear infinite;
+}
+
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+.marquee-group {
+  display: flex;
+  gap: 1.5rem;
+  padding-right: 1.5rem;
+}
+
+.review-card {
+  flex-shrink: 0;
+  width: 340px;
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee {
+    overflow-x: auto;
+  }
+  .marquee-track {
+    animation: none;
+    width: auto;
+  }
+  .marquee-group[aria-hidden='true'] {
+    display: none;
+  }
+}
+</style>

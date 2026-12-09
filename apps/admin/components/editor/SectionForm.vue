@@ -671,52 +671,8 @@
         </div>
       </div>
 
-      <div class="space-y-3 mt-4">
-        <div v-for="(review, index) in section.content.items" :key="index" class="p-3 bg-gray-50 rounded-lg space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-medium text-gray-700">Reseña {{ index + 1 }}</span>
-            <div class="flex items-center gap-2">
-              <button type="button" @click="moveItem(section.content.items, index, -1)" :disabled="index === 0" class="text-gray-400 hover:text-gray-600 disabled:opacity-30 text-xs px-1" title="Subir">↑</button>
-              <button type="button" @click="moveItem(section.content.items, index, 1)" :disabled="index === section.content.items.length - 1" class="text-gray-400 hover:text-gray-600 disabled:opacity-30 text-xs px-1" title="Bajar">↓</button>
-              <button @click="section.content.items.splice(index, 1)" class="text-red-400 hover:text-red-600 text-xs">Eliminar</button>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-            <input v-model="review.author" type="text" placeholder="Nombre del cliente" class="px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm" />
-            <input v-model="review.product" type="text" placeholder="Producto" class="px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm" />
-          </div>
-          <div class="flex items-center gap-3">
-            <div class="w-16 h-16 rounded-lg overflow-hidden bg-gray-100 border border-gray-200 flex-shrink-0">
-              <img v-if="review.image" :src="review.image" class="w-full h-full object-cover" />
-              <div v-else class="w-full h-full flex items-center justify-center text-gray-300 text-xl">👤</div>
-            </div>
-            <div class="flex-1 space-y-2">
-              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" :data-input-key="`review-${index}`" @change="onReviewUpload(review, $event)" />
-              <button
-                type="button"
-                @click="triggerMediaUpload(`review-${index}`)"
-                class="px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs text-gray-600 hover:bg-gray-100 transition-colors"
-                :disabled="uploadingList === `review-${index}`"
-              >{{ uploadingList === `review-${index}` ? 'Subiendo...' : '📷 Foto del cliente' }}</button>
-              <button v-if="review.image" type="button" @click="review.image = null" class="px-3 py-1.5 rounded-lg text-xs text-red-400 hover:text-red-600">Quitar foto</button>
-              <p class="text-xs text-gray-400">Dimensiones recomendadas: <strong>400×400 px</strong> (cuadrada)</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="text-sm text-gray-600">Calificación:</span>
-            <select v-model="review.rating" class="px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm">
-              <option :value="5">⭐⭐⭐⭐⭐ 5</option>
-              <option :value="4">⭐⭐⭐⭐ 4</option>
-              <option :value="3">⭐⭐⭐ 3</option>
-              <option :value="2">⭐⭐ 2</option>
-              <option :value="1">⭐ 1</option>
-            </select>
-          </div>
-          <textarea v-model="review.text" rows="3" placeholder="Texto de la reseña" class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm" />
-        </div>
-        <button @click="section.content.items.push({ author: '', rating: 5, product: '', text: '', image: null })" class="text-sm text-primary-600 hover:text-primary-700 font-medium">
-          + Agregar reseña
-        </button>
+      <div class="mt-4 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800 leading-relaxed">
+        ⭐ Las reseñas se gestionan en <strong>Reseñas de clientes</strong> (aprobación y vínculo con producto). La tienda muestra automáticamente las reseñas aprobadas en una cintilla animada.
       </div>
     </div>
 
@@ -2018,30 +1974,7 @@ async function onImageListUpload(array, index, field, event) {
   }
 }
 
-async function onReviewUpload(review, event) {
-  ensureContent()
-  const file = event.target.files?.[0]
-  if (!file) return
-  const idx = section.content.items ? section.content.items.indexOf(review) : -1
-  uploadingList.value = `review-${idx}`
-  try {
-    const url = await uploadToStorage(file)
-    if (url) {
-      review.image = url
-      await autoSaveSection('foto de reseña')
-    } else {
-      alert('No se pudo subir la foto')
-    }
-  } catch (e) {
-    console.error('Error subiendo foto de reseña:', e)
-    alert('Error al subir la foto: ' + e.message)
-  } finally {
-    uploadingList.value = null
-    event.target.value = ''
-  }
-}
-
-// Reordenar cualquier array de items (slides, galería, reseñas, valores...)
+// Reordenar cualquier array de items (slides, galería, valores...)
 // Reasigna el array en `section.content` para forzar la reactividad de Vue.
 function moveItem(array, index, delta) {
   const target = index + delta

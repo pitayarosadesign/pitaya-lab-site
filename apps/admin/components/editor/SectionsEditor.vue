@@ -223,7 +223,7 @@ const sectionTypes = [
   // Prueba social & Confianza
   { value: 'values', label: 'Valores', icon: '🎯', description: 'Grid de valores de la marca', category: 'Confianza' },
   { value: 'trust', label: 'Confianza', icon: '📦', description: 'Beneficios de envío y confianza', category: 'Confianza' },
-  { value: 'reviews', label: 'Reseñas', icon: '⭐', description: 'Carrusel de testimonios', category: 'Confianza' },
+  { value: 'reviews', label: 'Reseñas', icon: '⭐', description: 'Cintilla de reseñas aprobadas', category: 'Confianza' },
 
   // Conversión & Marketing
   { value: 'cta', label: 'CTA', icon: '🚀', description: 'Llamada a la acción con botón', category: 'Conversión' },
@@ -435,12 +435,8 @@ function getDefaultContent(type) {
       content: {
         title: 'Lo que dicen nuestros clientes',
         subtitle: 'Opiniones reales',
-        items: [
-          { author: 'María F.', rating: 5, product: 'Bruma Solara', text: 'El aroma es increíble.', image: null },
-          { author: 'Carlos R.', rating: 5, product: 'Vela Sandalo', text: 'La vela huele espectacular.', image: null },
-        ],
       },
-      settings: { enabled: true, layout: 'carousel' },
+      settings: { enabled: true },
     },
     cta: {
       title: 'CTA Final',
