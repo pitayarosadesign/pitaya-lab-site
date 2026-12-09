@@ -829,6 +829,8 @@ const error = ref(false)
 const selectedVariant = ref(null)
 
 // 📊 Facebook Pixel - ViewContent (se dispara cuando carga el producto)
+// y 📈 Google Ads - View Item (una vez por producto visto).
+let lastGoogleViewItemKey = ''
 watch(product, (p) => {
   if (p?.id) {
     trackFbEvent('ViewContent', {
@@ -838,6 +840,29 @@ watch(product, (p) => {
       value: Number(p.price) || undefined,
       currency: 'MXN',
     })
+
+    // 📈 Google Ads - conversión "Google Shopping App View Item".
+    // Precio real de la variante activa (fallback al precio del producto).
+    // El guard evita duplicados por doble montaje / re-set del mismo producto.
+    const viewItemKey = p.slug || p.id
+    if (viewItemKey && lastGoogleViewItemKey !== viewItemKey) {
+      lastGoogleViewItemKey = viewItemKey
+      const variantPrice = selectedVariant.value?.price != null
+        ? Number(selectedVariant.value.price)
+        : Number(p.price) || 0
+      try {
+        const gtag = window.gtag
+        if (typeof gtag === 'function') {
+          gtag('event', 'conversion', {
+            send_to: 'AW-16871775485/vrkACKfA2KEaEP25i-0-',
+            value: variantPrice || 0,
+            currency: 'MXN',
+          })
+        }
+      } catch (e) {
+        console.warn('Google Ads ViewItem conversion error:', e)
+      }
+    }
   }
 }, { immediate: true })
 
