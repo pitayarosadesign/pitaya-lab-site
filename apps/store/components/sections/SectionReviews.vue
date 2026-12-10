@@ -34,8 +34,8 @@
                 <span class="text-xs text-earth-400 ml-1">{{ review.rating }}.0</span>
               </div>
 
-              <p class="review-text text-earth-600 text-sm leading-relaxed mb-4" :title="review.text">
-                "{{ review.text }}"
+              <p class="text-earth-600 text-sm leading-relaxed mb-4" :title="review.text">
+                "{{ truncateReview(review.text) }}"
               </p>
 
               <div class="mt-auto flex items-center gap-3 pt-4 border-t border-earth-100">
@@ -103,6 +103,16 @@ async function loadReviews() {
   }
 }
 
+// Recorta el comentario para que las tarjetas sean uniformes. El texto
+// completo se muestra en el tooltip del atributo title.
+function truncateReview(text) {
+  const clean = (text || '').trim()
+  if (clean.length <= 160) return clean
+  const cut = clean.slice(0, 160)
+  const lastSpace = cut.lastIndexOf(' ')
+  return (lastSpace > 100 ? cut.slice(0, lastSpace) : cut).trimEnd() + '…'
+}
+
 onMounted(loadReviews)
 </script>
 
@@ -131,13 +141,6 @@ onMounted(loadReviews)
   flex-shrink: 0;
   width: 340px;
   height: 250px;
-}
-
-.review-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  overflow: hidden;
 }
 
 @keyframes marquee {
