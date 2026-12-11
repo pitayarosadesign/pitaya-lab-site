@@ -6,6 +6,41 @@ import { createClient } from '@supabase/supabase-js'
 // Si el cliente sube una foto, la sube al bucket público 'product-images' de
 // Supabase Storage y guarda su URL. La dueña la aprueba desde el panel admin.
 
+// ===== Anti-spam y moderación =====
+
+// Quita etiquetas HTML para guardar el texto limpio.
+function stripHtml(text) {
+  return String(text || '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+// Detecta enlaces, correos y dominios sueltos para bloquear spam/autopromoción.
+function containsLink(text) {
+  return /(https?:\/\/|www\.|[\w.+-]+@[\w-]+\.[\w.-]+|[\w-]+\.(?:com|net|org|mx|io|co|me|info|biz|xyz|click|shop|store|link|online|site|app|dev|ai)\b)/i.test(text)
+}
+
+// Rate limit por IP (mejor esfuerzo en serverless: estado por instancia).
+const RATE_WINDOW_MS = 10 * 60 * 1000
+const RATE_MAX = 3
+const rateBuckets = new Map()
+
+function clientIp(event) {
+  const fwd = event?.node?.req?.headers?.['x-forwarded-for']
+  const first = Array.isArray(fwd) ? fwd[0] : String(fwd || '').split(',')[0]
+  return first.trim() || event?.node?.req?.socket?.remoteAddress || 'unknown'
+}
+
+function isRateLimited(ip) {
+  const now = Date.now()
+  const bucket = (rateBuckets.get(ip) || []).filter((t) => now - t < RATE_WINDOW_MS)
+  bucket.push(now)
+  rateBuckets.set(ip, bucket)
+  return bucket.length > RATE_MAX
+}
+
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
 
@@ -15,16 +50,34 @@ export default defineEventHandler(async (event) => {
   }
 
   const body = await readBody(event).catch(() => ({}))
-  const name = (body.name || '').trim()
-  const comment = (body.comment || '').trim()
+
+  // 🪤 Honeypot: campo oculto que un humano nunca llena. Si llega con contenido,
+  // es un bot; devolvemos un éxito falso para no delatar el filtro.
+  if (body.website && String(body.website).trim()) {
+    return { success: true, status: 'received' }
+  }
+
+  const name = stripHtml(body.name).slice(0, 100)
+  const comment = stripHtml(body.comment).slice(0, 2000)
+  const productName = stripHtml(body.product).slice(0, 120) || null
   const rating = Math.min(5, Math.max(1, Number(body.rating) || 5))
 
   // Validar campos obligatorios
-  if (!name) {
+  if (name.length < 2) {
     throw createError({ statusCode: 400, message: 'El nombre es obligatorio.' })
   }
-  if (!comment) {
+  if (comment.length < 5) {
     throw createError({ statusCode: 400, message: 'El comentario es obligatorio.' })
+  }
+
+  // 🔗 No se permiten enlaces ni correos en la reseña
+  if (containsLink(name) || containsLink(comment) || containsLink(productName || '')) {
+    throw createError({ statusCode: 400, message: 'No se permiten enlaces ni correos en la reseña.' })
+  }
+
+  // 🛡️ Límite de envíos por IP
+  if (isRateLimited(clientIp(event))) {
+    throw createError({ statusCode: 429, message: 'Has enviado demasiadas reseñas. Intenta más tarde.' })
   }
 
   const supabaseAdmin = createClient(
@@ -74,8 +127,6 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const productName = (body.product || '').trim() || null
-
   // product_id: se guarda directo si llega del link de reseña; si no, se
   // intenta resolver por el nombre del producto (emparejado exacto, ignorando
   // mayúsculas/minúsculas y espacios extra).
@@ -103,7 +154,7 @@ export default defineEventHandler(async (event) => {
     .from('reviews')
     .insert({
       name,
-      email: (body.email || '').trim() || null,
+      email: stripHtml(body.email).slice(0, 254) || null,
       product: productName,
       product_id: productId,
       rating,

@@ -42,6 +42,9 @@
           <!-- Formulario -->
           <form v-else @submit.prevent="handleSubmit" class="space-y-6">
 
+            <!-- Honeypot anti-spam: no quitar -->
+            <input v-model="form.website" type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true" />
+
             <!-- Calificación (estrellas) -->
             <div class="text-center">
               <label class="block text-sm font-medium text-earth-700 mb-2">¿Cómo calificas tu experiencia?</label>
@@ -229,6 +232,7 @@ const form = reactive({
   product: '',
   rating: 5,
   message: '',
+  website: '', // honeypot anti-spam (oculto)
 })
 
 // Prellena el producto si llega en la URL (?producto=Bruma Solara), para que
@@ -322,6 +326,7 @@ async function handleSubmit() {
       product_id: productId,
       rating: form.rating,
       comment: form.message,
+      website: form.website,
     }
 
     // Adjuntar la foto (si el cliente subió una)

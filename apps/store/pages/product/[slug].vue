@@ -770,6 +770,93 @@
               Aún no hay reseñas para este producto. ¡Sé el primero en compartir tu experiencia al recibir tu pedido!
             </p>
           </div>
+
+          <!-- Formulario de reseña (abierto a visitantes) -->
+          <div class="mt-10 border-t border-earth-100 pt-8">
+            <div v-if="reviewForm.submitted" class="text-center py-6">
+              <p class="text-3xl mb-3">✅</p>
+              <h3 class="text-lg font-serif font-bold text-earth-900">¡Gracias por tu reseña!</h3>
+              <p class="text-earth-500 text-sm mt-1">La revisaremos y la publicaremos en cuanto la aprobemos.</p>
+            </div>
+
+            <form v-else @submit.prevent="submitReview" class="bg-earth-50/60 border border-earth-100 rounded-2xl p-6 space-y-4">
+              <h3 class="font-serif font-bold text-earth-900 text-lg">Deja tu reseña</h3>
+              <p class="text-xs text-earth-500 -mt-2">Tu reseña se publica después de ser aprobada. No se permiten enlaces.</p>
+
+              <!-- Honeypot anti-spam: no quitar -->
+              <input v-model="reviewForm.website" type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true" />
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-earth-700 mb-1">Tu nombre *</label>
+                  <input
+                    v-model="reviewForm.name"
+                    type="text"
+                    required
+                    maxlength="100"
+                    placeholder="Ej. Mariana"
+                    class="w-full px-4 py-2.5 rounded-xl border border-earth-200 bg-white text-sm focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-earth-700 mb-1">Correo (opcional)</label>
+                  <input
+                    v-model="reviewForm.email"
+                    type="email"
+                    maxlength="254"
+                    placeholder="tucorreo@ejemplo.com"
+                    class="w-full px-4 py-2.5 rounded-xl border border-earth-200 bg-white text-sm focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-earth-700 mb-1">Calificación *</label>
+                <div class="flex items-center gap-1">
+                  <button
+                    v-for="i in 5"
+                    :key="i"
+                    type="button"
+                    @click="reviewForm.rating = i"
+                    class="focus:outline-none"
+                    :aria-label="`${i} estrellas`"
+                  >
+                    <svg
+                      class="w-8 h-8 transition-colors"
+                      :class="i <= reviewForm.rating ? 'text-amber-400' : 'text-earth-200'"
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                    >
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.163c.969 0 1.371 1.24.588 1.81l-3.368 2.447a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.539 1.118l-3.367-2.447a1 1 0 00-1.175 0l-3.367 2.447c-.784.57-1.838-.197-1.539-1.118l1.286-3.957a1 1 0 00-.363-1.118L2.062 9.385c-.783-.57-.38-1.81.588-1.81h4.163a1 1 0 00.95-.69l1.286-3.958z"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-earth-700 mb-1">Tu experiencia *</label>
+                <textarea
+                  v-model="reviewForm.comment"
+                  required
+                  minlength="5"
+                  maxlength="2000"
+                  rows="4"
+                  placeholder="Cuéntanos qué te pareció..."
+                  class="w-full px-4 py-3 rounded-xl border border-earth-200 bg-white text-sm focus:outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100 resize-none"
+                ></textarea>
+              </div>
+
+              <p v-if="reviewForm.error" class="text-sm text-red-600">{{ reviewForm.error }}</p>
+
+              <button
+                type="submit"
+                :disabled="reviewForm.sending"
+                class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-semibold px-6 py-3 rounded-full text-sm transition-all"
+              >
+                {{ reviewForm.sending ? 'Enviando…' : 'Enviar reseña' }}
+              </button>
+            </form>
+          </div>
         </div>
       </section>
 
@@ -1708,6 +1795,47 @@ useHead({
     },
   ],
 })
+
+// ⭐ Reseñas de visitantes
+const reviewForm = reactive({
+  name: '',
+  email: '',
+  rating: 5,
+  comment: '',
+  website: '',
+  submitted: false,
+  sending: false,
+  error: '',
+})
+
+async function submitReview() {
+  if (!product.value || reviewForm.sending) return
+  reviewForm.sending = true
+  reviewForm.error = ''
+  try {
+    const res = await $fetch('/api/reviews', {
+      method: 'POST',
+      body: {
+        name: reviewForm.name,
+        email: reviewForm.email || null,
+        product: product.value.name,
+        product_id: product.value.id,
+        rating: reviewForm.rating,
+        comment: reviewForm.comment,
+        website: reviewForm.website,
+      },
+    })
+    if (res?.success) {
+      reviewForm.submitted = true
+    } else {
+      throw new Error(res?.message || 'No se pudo enviar la reseña')
+    }
+  } catch (e) {
+    reviewForm.error = e?.data?.message || e?.message || 'No se pudo enviar la reseña. Intenta de nuevo.'
+  } finally {
+    reviewForm.sending = false
+  }
+}
 
 onMounted(() => {
   nowTick.value = new Date()
