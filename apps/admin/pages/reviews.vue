@@ -112,6 +112,13 @@
                 {{ review.status === 'approved' ? '✅ Aprobada' : '⏳ Pendiente' }}
               </span>
               <span
+                v-if="review.verified_purchase"
+                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-50 text-green-700 border border-green-100"
+                title="Reseña enviada desde el enlace de compra verificada"
+              >
+                ✓ Compra verificada
+              </span>
+              <span
                 v-if="!review.product_id"
                 class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-50 text-red-600 border border-red-100"
                 title="Esta reseña no está vinculada a ningún producto"
@@ -161,6 +168,15 @@
 
           <!-- Acciones -->
           <div class="flex gap-2 mt-4">
+            <button
+              @click="toggleVerified(review)"
+              :disabled="changingId === review.id"
+              class="px-3 py-2 text-sm font-medium rounded-lg border transition-colors disabled:opacity-50"
+              :class="review.verified_purchase ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100' : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100'"
+              :title="review.verified_purchase ? 'Quitar marca de compra verificada' : 'Marcar como compra verificada'"
+            >
+              {{ review.verified_purchase ? '✓ Verificada' : 'Marcar verificada' }}
+            </button>
             <button
               v-if="review.status !== 'approved'"
               @click="approveReview(review)"
@@ -284,6 +300,25 @@ async function approveReview(review) {
     }
   } catch (e) {
     alert('Error al aprobar: ' + (e?.data?.message || e.message))
+  } finally {
+    changingId.value = null
+  }
+}
+
+// Marca o quita la insignia de "compra verificada" manualmente.
+async function toggleVerified(review) {
+  changingId.value = review.id
+  try {
+    const res = await $fetch(`/api/reviews/${review.id}`, {
+      method: 'PUT',
+      body: { verified_purchase: !review.verified_purchase },
+    })
+    if (res?.review) {
+      const idx = reviews.value.findIndex(r => r.id === review.id)
+      if (idx !== -1) reviews.value[idx] = res.review
+    }
+  } catch (e) {
+    alert('Error al actualizar: ' + (e?.data?.message || e.message))
   } finally {
     changingId.value = null
   }

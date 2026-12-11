@@ -40,7 +40,7 @@ export default defineEventHandler(async (event) => {
     // Reseñas APROBADAS vinculadas a este producto.
     const { data: reviews, error: reviewsError } = await supabase
       .from('reviews')
-      .select('id, name, rating, comment, image_url, created_at')
+      .select('id, name, rating, comment, image_url, created_at, verified_purchase')
       .eq('product_id', product.id)
       .eq('status', 'approved')
       .order('created_at', { ascending: false })
@@ -141,6 +141,7 @@ export default defineEventHandler(async (event) => {
           comment: r.comment,
           imageUrl: r.image_url,
           createdAt: r.created_at,
+          verifiedPurchase: r.verified_purchase,
         })),
       }
     }

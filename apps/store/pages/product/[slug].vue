@@ -141,6 +141,28 @@
               {{ product.subtitle }}
             </p>
 
+            <!-- Calificación (clic → sección de reseñas) -->
+            <a
+              v-if="product.reviewCount > 0"
+              href="#reseñas"
+              class="inline-flex items-center gap-2 mb-4 group"
+            >
+              <span class="flex items-center gap-0.5">
+                <svg
+                  v-for="i in 5"
+                  :key="i"
+                  class="w-4 h-4"
+                  :class="i <= Math.round(product.avgRating) ? 'text-amber-400' : 'text-earth-200'"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                >
+                  <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.163c.969 0 1.371 1.24.588 1.81l-3.368 2.447a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.539 1.118l-3.367-2.447a1 1 0 00-1.175 0l-3.367 2.447c-.784.57-1.838-.197-1.539-1.118l1.286-3.957a1 1 0 00-.363-1.118L2.062 9.385c-.783-.57-.38-1.81.588-1.81h4.163a1 1 0 00.95-.69l1.286-3.958z"/>
+                </svg>
+              </span>
+              <span class="text-sm font-semibold text-earth-700">{{ formatRating(product.avgRating) }}</span>
+              <span class="text-sm text-earth-400 group-hover:text-primary-600 transition-colors">({{ product.reviewCount }})</span>
+            </a>
+
             <!-- Precio: refleja la variante seleccionada; "desde" solo como nota si hay rango -->
             <div class="mb-6">
               <div class="flex items-baseline gap-3 flex-wrap">
@@ -752,7 +774,7 @@
               <div class="mt-3 flex items-center justify-between flex-wrap gap-2">
                 <div class="flex items-center gap-2">
                   <span class="font-semibold text-earth-800 text-sm">{{ review.name }}</span>
-                  <span class="inline-flex items-center gap-1 text-[11px] font-medium text-green-600 bg-green-50 border border-green-100 rounded-full px-2 py-0.5">
+                  <span v-if="review.verifiedPurchase" class="inline-flex items-center gap-1 text-[11px] font-medium text-green-600 bg-green-50 border border-green-100 rounded-full px-2 py-0.5">
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
                     </svg>
@@ -1808,6 +1830,13 @@ const reviewForm = reactive({
   error: '',
 })
 
+// Token firmado de reseña verificada (llega desde el correo de confirmación).
+const reviewToken = computed(() => {
+  const t = route.query.token
+  const raw = Array.isArray(t) ? t[0] : t
+  return raw && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(String(raw)) ? String(raw) : null
+})
+
 async function submitReview() {
   if (!product.value || reviewForm.sending) return
   reviewForm.sending = true
@@ -1823,6 +1852,7 @@ async function submitReview() {
         rating: reviewForm.rating,
         comment: reviewForm.comment,
         website: reviewForm.website,
+        token: reviewToken.value,
       },
     })
     if (res?.success) {

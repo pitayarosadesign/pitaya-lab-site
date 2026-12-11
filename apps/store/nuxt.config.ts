@@ -85,6 +85,8 @@ export default defineNuxtConfig({
     enviaFulfillmentEnabled: process.env.ENVIA_FULFILLMENT_ENABLED || 'false',
     shippingOriginZip: process.env.SHIPPING_ORIGIN_ZIP || '45236',
     resendApiKey: process.env.RESEND_API_KEY || '',
+    // 🔏 Secreto para firmar tokens de reseña verificada (correo de confirmación)
+    reviewTokenSecret: process.env.REVIEW_TOKEN_SECRET || '',
     // 📊 Meta Conversions API (token de acceso; secreto, solo servidor)
     metaCapiToken: process.env.META_CAPI_ACCESS_TOKEN || process.env.FACEBOOK_PIXEL_ID || '',
   },

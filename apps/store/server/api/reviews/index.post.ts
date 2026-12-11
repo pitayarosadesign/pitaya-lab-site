@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { createHmac, timingSafeEqual } from 'node:crypto'
 
 // ⭐ PITAYA LAB — API de reseñas (store)
 // Recibe la reseña que el cliente envía desde la página /resena y la guarda
@@ -20,6 +21,41 @@ function stripHtml(text) {
 // Detecta enlaces, correos y dominios sueltos para bloquear spam/autopromoción.
 function containsLink(text) {
   return /(https?:\/\/|www\.|[\w.+-]+@[\w-]+\.[\w.-]+|[\w-]+\.(?:com|net|org|mx|io|co|me|info|biz|xyz|click|shop|store|link|online|site|app|dev|ai)\b)/i.test(text)
+}
+
+// 🔏 Decodifica y valida el token firmado de reseña verificada (HMAC).
+function decodeReviewToken(token, secret) {
+  try {
+    const [payloadB64, sigB64] = String(token || '').split('.')
+    if (!payloadB64 || !sigB64 || !secret) return null
+    const expected = createHmac('sha256', secret).update(payloadB64).digest('base64url')
+    const a = Buffer.from(sigB64)
+    const b = Buffer.from(expected)
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null
+    return JSON.parse(Buffer.from(payloadB64, 'base64url').toString())
+  } catch {
+    return null
+  }
+}
+
+// Verifica que el token corresponda a una orden pagada del mismo cliente que
+// incluye el producto reseñado. Devuelve true solo si todo coincide.
+async function isVerifiedPurchase(token, productId, supabaseAdmin, config) {
+  const payload = decodeReviewToken(token, config.reviewTokenSecret)
+  if (!payload?.order_id || !payload?.email) return false
+  if (payload.exp && Date.now() > Number(payload.exp)) return false
+
+  const { data: order } = await supabaseAdmin
+    .from('orders')
+    .select('id, customer_email, payment_status, items')
+    .eq('id', payload.order_id)
+    .maybeSingle()
+  if (!order) return false
+  if ((order.payment_status || '').toLowerCase() !== 'paid') return false
+  if ((order.customer_email || '').trim().toLowerCase() !== String(payload.email).trim().toLowerCase()) return false
+
+  const items = Array.isArray(order.items) ? order.items : []
+  return items.some((i) => String(i?.id) === String(productId))
 }
 
 // Rate limit por IP (mejor esfuerzo en serverless: estado por instancia).
@@ -149,6 +185,13 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  // 🔏 Reseña verificada solo si el token firmado es válido y corresponde a un
+  // pedido pagado del mismo cliente que incluye este producto.
+  let verifiedPurchase = false
+  if (typeof body.token === 'string' && body.token && productId) {
+    verifiedPurchase = await isVerifiedPurchase(body.token, productId, supabaseAdmin, config)
+  }
+
   // Guardar la reseña en la tabla (status default 'pending')
   const { data, error } = await supabaseAdmin
     .from('reviews')
@@ -161,6 +204,7 @@ export default defineEventHandler(async (event) => {
       comment,
       image_url: imageUrl,
       status: 'pending',
+      verified_purchase: verifiedPurchase,
     })
     .select('id, status')
     .single()

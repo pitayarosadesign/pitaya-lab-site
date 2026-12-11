@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import Stripe from 'stripe'
 import { Resend } from 'resend'
+import { createHmac } from 'node:crypto'
 import { createSkydropxAddressTemplate } from '../../utils/skydropx'
 import { validatePostalCode } from '../../utils/postalCode'
 import { createEnviaFulfillmentOrder, getEnviaFulfillmentWarehouseId } from '../../utils/enviaFulfillment'
@@ -12,6 +13,22 @@ function extractSizeHint(text: string): string | null {
   if (!m) return null
   return `${m[1]}${m[2].toLowerCase().replace('gr', 'g')}`
 }
+
+// 🔏 Token firmado (HMAC) para enlazar reseñas verificadas desde el correo.
+// Formato: base64url(payload).base64url(hmacSha256(payload)).
+function signReviewToken(orderId: string, email: string, secret: string): string | null {
+  if (!secret || !orderId) return null
+  const payload = {
+    order_id: orderId,
+    email: (email || '').trim().toLowerCase(),
+    exp: Date.now() + 30 * 24 * 60 * 60 * 1000, // 30 días
+  }
+  const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url')
+  const sig = createHmac('sha256', secret).update(payloadB64).digest('base64url')
+  return `${payloadB64}.${sig}`
+}
+
+const SITE_URL = 'https://www.pitayalab.com.mx'
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
@@ -56,6 +73,29 @@ export default defineEventHandler(async (event) => {
       </tr>`
     ).join('')
 
+    // 🔗 Enlaces de reseña verificada (uno por producto comprado)
+    const reviewToken = signReviewToken(order.id, order.customer_email, config.reviewTokenSecret)
+    let reviewLinksHtml = ''
+    const reviewableItems = (order.items || []).filter((i: any) => i?.id)
+    if (reviewableItems.length && reviewToken) {
+      const itemIds = reviewableItems.map((i: any) => i.id)
+      const slugMap = new Map<string, string>()
+      try {
+        const { data: prods } = await supabaseAdmin.from('products').select('id, slug').in('id', itemIds)
+        for (const p of prods || []) slugMap.set(p.id, p.slug)
+      } catch (e) {
+        console.warn('No se pudieron resolver slugs para reseñas:', e)
+      }
+      reviewLinksHtml = reviewableItems.map((i: any) => {
+        const slug = slugMap.get(i.id)
+        const tokenParam = `token=${encodeURIComponent(reviewToken)}`
+        const href = slug
+          ? `${SITE_URL}/product/${slug}#reseñas?producto_id=${encodeURIComponent(i.id)}&${tokenParam}`
+          : `${SITE_URL}/resena?producto=${encodeURIComponent(i.name || '')}&producto_id=${encodeURIComponent(i.id)}&${tokenParam}`
+        return `<a href="${href}" style="display:inline-block;background:#fff;border:1px solid #fdba74;color:#9a3412;text-decoration:none;font-size:13px;font-weight:bold;padding:8px 14px;border-radius:8px;margin:4px 4px 0 0;">⭐ Reseñar ${i.name}</a>`
+      }).join('')
+    }
+
     try {
       await resend.emails.send({
         from: 'PITAYA LAB <pedidos@pitayalab.com.mx>',
@@ -98,6 +138,12 @@ export default defineEventHandler(async (event) => {
                   <li>Recibes tus productos PITAYA LAB ✨</li>
                 </ol>
               </div>
+
+              ${reviewLinksHtml ? `<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:12px;padding:20px;margin:20px 0;">
+                <h3 style="color:#9a3412;font-size:14px;margin:0 0 10px;">💬 ¿Cómo te fue con tu compra?</h3>
+                <p style="color:#7c2d12;font-size:13px;margin:0 0 12px;">Tu opinión nos ayuda mucho. Reseña los productos que compraste:</p>
+                ${reviewLinksHtml}
+              </div>` : ''}
 
               <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:20px;margin:20px 0;">
                 <h3 style="color:#166534;font-size:14px;margin:0 0 10px;">🎨 ¿Tu pedido incluye personalización?</h3>
@@ -974,6 +1020,7 @@ export default defineEventHandler(async (event) => {
 
           // Enviar correo de confirmación
           await sendConfirmationEmail({
+            id: newOrder.id,
             order_number: orderNumber,
             customer_email: session.customer_details?.email || 'cliente@email.com',
             customer_name: session.customer_details?.name || 'Cliente',

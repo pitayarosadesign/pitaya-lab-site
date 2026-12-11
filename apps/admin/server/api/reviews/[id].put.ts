@@ -15,13 +15,16 @@ export default defineEventHandler(async (event) => {
 
   const body = await readBody(event)
 
-  // Actualiza solo los campos enviados: status y/o product_id (vinculación).
+  // Actualiza solo los campos enviados: status, product_id y verified_purchase.
   const updates: Record<string, any> = { updated_at: new Date().toISOString() }
   if (typeof body.status === 'string' && body.status) {
     updates.status = body.status
   }
   if (Object.prototype.hasOwnProperty.call(body, 'product_id')) {
     updates.product_id = body.product_id || null
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'verified_purchase')) {
+    updates.verified_purchase = !!body.verified_purchase
   }
 
   const supabaseAdmin = createClient(

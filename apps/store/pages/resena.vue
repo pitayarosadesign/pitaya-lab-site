@@ -258,6 +258,14 @@ const productId = productIdParam && /^[0-9a-fA-F-]{36}$/.test(String(productIdPa
   ? String(productIdParam)
   : null
 
+// token firmado de reseña verificada (llega desde el correo de confirmación).
+const tokenParam = Array.isArray(route.query.token)
+  ? route.query.token[0]
+  : route.query.token
+const reviewToken = tokenParam && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(String(tokenParam))
+  ? String(tokenParam)
+  : null
+
 const photoInput = ref(null)
 const photoPreview = ref('')
 const photoBase64 = ref('') // para vista previa y envío de foto
@@ -327,6 +335,7 @@ async function handleSubmit() {
       rating: form.rating,
       comment: form.message,
       website: form.website,
+      token: reviewToken,
     }
 
     // Adjuntar la foto (si el cliente subió una)
