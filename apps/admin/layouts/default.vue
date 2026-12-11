@@ -139,6 +139,7 @@ const navGroups = [
     children: [
       { label: 'Órdenes', to: '/orders' },
       { label: 'Clientes', to: '/customers' },
+      { label: 'Carritos abandonados', to: '/carts' },
       { label: 'Cupones', to: '/coupons' },
       { label: 'Showroom', to: '/commerce' },
     ],

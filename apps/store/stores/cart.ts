@@ -207,6 +207,12 @@ export const useCartStore = defineStore('cart', {
       saveOrderNote('')
     },
 
+    // Recuperar un carrito abandonado (ej. enlace de recuperación del panel)
+    restore(items: CartItem[]) {
+      this.items = items
+      saveCart(this.items)
+    },
+
     toggleCart() {
       this.isOpen = !this.isOpen
     },
@@ -224,6 +230,10 @@ export const useCartStore = defineStore('cart', {
       return this.items.map(item => ({
         id: item.id,
         variantId: item.variant?.id || null,
+        slug: item.slug,
+        sku: item.sku ?? null,
+        baseName: item.name,
+        variantName: item.variant?.name ?? null,
         stock: item.stock ?? null,
         backorder: !!item.backorder,
         price: Math.round(item.price * 100), // Stripe usa centavos
@@ -235,6 +245,7 @@ export const useCartStore = defineStore('cart', {
         lengthCm: item.lengthCm,
         widthCm: item.widthCm,
         heightCm: item.heightCm,
+        minOrderQuantity: item.minOrderQuantity ?? 1,
       }))
     },
   },

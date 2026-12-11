@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import Stripe from 'stripe'
+import { randomUUID } from 'node:crypto'
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
@@ -222,6 +223,30 @@ export default defineEventHandler(async (event) => {
     }
 
     const session = await stripe.checkout.sessions.create(sessionParams)
+
+    // 🛒 Registrar carrito abandonado para recuperarlo desde el panel.
+    // No bloquea el checkout si falla (mejor perder el registro que la venta).
+    try {
+      const subtotalPesos = items.reduce(
+        (acc: number, i: any) => acc + (Number(i.price) || 0) * (Number(i.quantity) || 0),
+        0
+      ) / 100
+      await supabaseAdmin.from('abandoned_carts').insert({
+        stripe_session_id: session.id,
+        recover_token: randomUUID(),
+        customer_email: customerEmail || shippingAddress?.email || null,
+        customer_name: shippingAddress?.name || null,
+        customer_phone: shippingAddress?.phone || null,
+        items,
+        subtotal: subtotalPesos,
+        shipping_cost: finalShippingCost,
+        total: subtotalPesos + finalShippingCost,
+        shipping_method: shippingMethod || shippingLabel || null,
+        status: 'open',
+      })
+    } catch (e: any) {
+      console.warn('No se pudo registrar el carrito abandonado:', e?.message)
+    }
 
     // ⚠️ NO se crea la orden aquí. La orden se crea SOLO cuando Stripe
     // confirma el pago vía webhook (checkout.session.completed).

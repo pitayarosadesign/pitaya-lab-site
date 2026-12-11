@@ -983,6 +983,17 @@ export default defineEventHandler(async (event) => {
             notes: buildOrderNotes(session),
           })
         }
+
+        // 🛒 Marcar el carrito abandonado como convertido (ya pagó)
+        try {
+          await supabaseAdmin
+            .from('abandoned_carts')
+            .update({ status: 'converted', updated_at: new Date().toISOString() })
+            .eq('stripe_session_id', session.id)
+        } catch (e: any) {
+          console.warn('No se pudo actualizar carrito abandonado:', e?.message)
+        }
+
         break
       }
 
@@ -1004,6 +1015,17 @@ export default defineEventHandler(async (event) => {
             })
             .eq('id', expiredOrders[0].id)
         }
+
+        // 🛒 Marcar el carrito abandonado como expirado (nunca pagó)
+        try {
+          await supabaseAdmin
+            .from('abandoned_carts')
+            .update({ status: 'expired', updated_at: new Date().toISOString() })
+            .eq('stripe_session_id', expiredSession.id)
+        } catch (e: any) {
+          console.warn('No se pudo marcar carrito abandonado como expirado:', e?.message)
+        }
+
         break
       }
 
