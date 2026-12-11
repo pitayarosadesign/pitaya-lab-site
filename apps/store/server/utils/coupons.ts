@@ -10,16 +10,20 @@ export interface CouponRecord {
   minimum_order_amount: number
   usage_limit: number | null
   usage_count: number
+  max_uses_per_customer: number | null
   starts_at: string | null
   ends_at: string | null
   is_active: boolean
 }
 
 // Busca un cupón activo y válido para el subtotal dado (sin envío).
+// Si el cupón tiene `max_uses_per_customer`, valida que el cliente (por email
+// normalizado) no haya agotado sus usos.
 export async function findValidCoupon(
   supabaseAdmin: any,
   code: string | null | undefined,
-  subtotal: number
+  subtotal: number,
+  customerEmail?: string | null
 ): Promise<CouponRecord | null> {
   const normalized = String(code || '').trim().toUpperCase()
   if (!normalized) return null
@@ -38,6 +42,28 @@ export async function findValidCoupon(
   if (data.ends_at && new Date(data.ends_at) < now) return null
   if (data.usage_limit != null && (Number(data.usage_count) || 0) >= Number(data.usage_limit)) return null
   if (data.minimum_order_amount && subtotal < Number(data.minimum_order_amount)) return null
+
+  // Límite por cliente (opcional). Se compara contra el email normalizado.
+  const maxPerCustomer = Number(data.max_uses_per_customer)
+  if (maxPerCustomer > 0) {
+    const normalizedEmail = String(customerEmail || '').trim().toLowerCase()
+    // Sin correo no podemos identificar al cliente; el checkout re-valida con
+    // el correo real antes de cobrar (create.post.ts) y ahí sí se aplica.
+    if (normalizedEmail) {
+      try {
+        const { count, error: usageError } = await supabaseAdmin
+          .from('coupon_usages')
+          .select('id', { count: 'exact', head: true })
+          .eq('coupon_id', data.id)
+          .eq('customer_email', normalizedEmail)
+
+        if (!usageError && (count || 0) >= maxPerCustomer) return null
+      } catch (e: any) {
+        // Tabla aún no migrada: no bloqueamos el cupón por este motivo.
+        console.warn('No se pudo verificar usos por cliente del cupón:', e?.message)
+      }
+    }
+  }
 
   return data as CouponRecord
 }

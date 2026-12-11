@@ -788,7 +788,12 @@ export default defineEventHandler(async (event) => {
 
         const order = orders?.[0]
 
+        // Id de la orden pagada (para deduplicar el registro de uso del cupón).
+        let paidOrderId: string | null = null
+
         if (order) {
+          paidOrderId = order.id
+
           // 📍 Validar código postal contra SEPOMEX (una sola vez; en reintentos se reutiliza)
           const cpValidation = order.shipping_address?.cp_validation || validateShippingCp(session)
 
@@ -940,6 +945,10 @@ export default defineEventHandler(async (event) => {
             throw createError({ statusCode: 500, message: `Error creando orden: ${insertError.message}` })
           }
 
+          if (newOrder?.id) {
+            paidOrderId = newOrder.id
+          }
+
           // 📍 Crear orden en Envía Fulfillment (solo productos con variantId)
           if (newOrder?.id && cpValidation.valid) {
             await createEnviaFulfillmentForOrder(newOrder.id, orderNumber, items, session, cpValidation)
@@ -986,6 +995,41 @@ export default defineEventHandler(async (event) => {
             items: items,
             notes: buildOrderNotes(session),
           })
+        }
+
+        // 🎟️ Registrar uso del cupón (solo al concretarse el pago).
+        // Idempotente: (coupon_id, order_id) es único, así que los reintentos
+        // del webhook no cuentan dos veces el mismo pedido.
+        try {
+          const couponCode = session.metadata?.discount_code || null
+          if (couponCode && paidOrderId) {
+            const { data: usedCoupon } = await supabaseAdmin
+              .from('coupons')
+              .select('id')
+              .eq('code', String(couponCode).trim().toUpperCase())
+              .maybeSingle()
+
+            if (usedCoupon?.id) {
+              const email = String(session.customer_details?.email || '').trim().toLowerCase()
+              if (email) {
+                const { data: existingUsage } = await supabaseAdmin
+                  .from('coupon_usages')
+                  .select('id')
+                  .eq('coupon_id', usedCoupon.id)
+                  .eq('order_id', paidOrderId)
+                  .limit(1)
+
+                if (!existingUsage?.length) {
+                  await supabaseAdmin
+                    .from('coupon_usages')
+                    .insert({ coupon_id: usedCoupon.id, customer_email: email, order_id: paidOrderId })
+                  await supabaseAdmin.rpc('increment_coupon_usage_count', { p_coupon_id: usedCoupon.id })
+                }
+              }
+            }
+          }
+        } catch (e: any) {
+          console.warn('No se pudo registrar el uso del cupón:', e?.message)
         }
 
         // 🛒 Marcar el carrito abandonado como convertido (ya pagó)

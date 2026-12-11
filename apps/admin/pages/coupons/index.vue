@@ -77,6 +77,17 @@
           />
         </div>
         <div>
+          <label class="block text-xs font-medium text-gray-600 mb-1">Usos máx. por cliente</label>
+          <input
+            v-model="form.maxUsesPerCustomer"
+            type="number"
+            placeholder="Vacío = ilimitado"
+            min="1"
+            class="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-400"
+          />
+          <p class="text-xs text-gray-400 mt-1.5">Ej. 1 para que cada correo lo use una sola vez</p>
+        </div>
+        <div>
           <label class="block text-xs font-medium text-gray-600 mb-1">Fecha de expiración</label>
           <input
             v-model="form.expiresAt"
@@ -188,6 +199,7 @@ function getDefaultForm() {
     value: '',
     minPurchase: 0,
     maxUses: 0,
+    maxUsesPerCustomer: '',
     expiresAt: '',
     isActive: true,
   }
@@ -228,6 +240,10 @@ async function saveCoupon() {
       discount_value: Number(form.value),
       minimum_order_amount: Number(form.minPurchase) || 0,
       usage_limit: Number(form.maxUses) || null,
+      max_uses_per_customer:
+        form.maxUsesPerCustomer === '' || form.maxUsesPerCustomer == null
+          ? null
+          : Number(form.maxUsesPerCustomer),
       ends_at: form.expiresAt || null,
       is_active: form.isActive,
     }
@@ -255,6 +271,7 @@ function editCoupon(coupon) {
   form.value = coupon.discount_value
   form.minPurchase = coupon.minimum_order_amount
   form.maxUses = coupon.usage_limit
+  form.maxUsesPerCustomer = coupon.max_uses_per_customer ?? ''
   form.expiresAt = coupon.ends_at ? coupon.ends_at.split('T')[0] : ''
   form.isActive = coupon.is_active
   showForm.value = true

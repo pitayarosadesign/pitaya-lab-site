@@ -394,11 +394,13 @@ async function applyCoupon(code) {
   couponError.value = ''
   try {
     const res = await $fetch(
-      `/api/coupons/validate?code=${encodeURIComponent(code)}&subtotal=${cart.totalPrice}&shipping=${shippingPrice.value}`
+      `/api/coupons/validate?code=${encodeURIComponent(code)}&subtotal=${cart.totalPrice}&shipping=${shippingPrice.value}&email=${encodeURIComponent(form.email || '')}`
     )
     if (res?.valid) {
       appliedCoupon.value = res
+      couponError.value = ''
     } else {
+      appliedCoupon.value = null
       couponError.value = res?.message || 'Cupón inválido'
     }
   } catch (e) {
@@ -407,6 +409,18 @@ async function applyCoupon(code) {
     couponChecking.value = false
   }
 }
+
+// Re-validar el cupón cuando el cliente escribe su correo (para respetar el
+// límite de usos por cliente). Sin esto, el descuento se mostraría antes de
+// saber si ese correo ya agotó el cupón.
+let emailRevalidateTimer = null
+watch(() => form.email, () => {
+  if (!appliedCoupon.value) return
+  clearTimeout(emailRevalidateTimer)
+  emailRevalidateTimer = setTimeout(() => {
+    if (appliedCoupon.value) applyCoupon(appliedCoupon.value.code)
+  }, 500)
+})
 
 function removeCoupon() {
   appliedCoupon.value = null
