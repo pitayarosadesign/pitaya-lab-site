@@ -67,7 +67,7 @@
           />
         </div>
         <div>
-          <label class="block text-xs font-medium text-gray-600 mb-1">Usos máximos</label>
+          <label class="block text-xs font-medium text-gray-600 mb-1">Usos máx. totales (global)</label>
           <input
             v-model="form.maxUses"
             type="number"
@@ -75,6 +75,7 @@
             min="0"
             class="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-400"
           />
+          <p class="text-xs text-gray-400 mt-1.5">Límite total compartido entre todos los clientes</p>
         </div>
         <div>
           <label class="block text-xs font-medium text-gray-600 mb-1">Usos máx. por cliente</label>
@@ -85,7 +86,7 @@
             min="1"
             class="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-400"
           />
-          <p class="text-xs text-gray-400 mt-1.5">Ej. 1 para que cada correo lo use una sola vez</p>
+          <p class="text-xs text-gray-400 mt-1.5">Ej. 1 = cada correo puede usarlo una sola vez</p>
         </div>
         <div>
           <label class="block text-xs font-medium text-gray-600 mb-1">Fecha de expiración</label>
@@ -133,7 +134,8 @@
           <tr class="bg-gray-50 border-b border-gray-200">
             <th class="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Código</th>
             <th class="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Descuento</th>
-            <th class="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Usos</th>
+            <th class="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Usos (total)</th>
+            <th class="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Por cliente</th>
             <th class="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Expira</th>
             <th class="text-left px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Estado</th>
             <th class="text-right px-6 py-3 text-xs font-semibold text-gray-500 uppercase">Acciones</th>
@@ -149,6 +151,9 @@
             </td>
             <td class="px-6 py-4 text-sm text-gray-600">
               {{ coupon.usage_count || 0 }}{{ coupon.usage_limit ? ` / ${coupon.usage_limit}` : '' }}
+            </td>
+            <td class="px-6 py-4 text-sm text-gray-600">
+              {{ coupon.max_uses_per_customer ?? '—' }}
             </td>
             <td class="px-6 py-4 text-sm text-gray-600">
               {{ coupon.ends_at ? formatDate(coupon.ends_at) : '—' }}
