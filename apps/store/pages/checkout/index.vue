@@ -215,9 +215,17 @@
                 <span v-if="shippingPrice > 0" class="font-semibold text-earth-900">${{ formatPrice(shippingPrice) }}</span>
                 <span v-else class="font-semibold text-green-600">Gratis</span>
               </div>
+              <div v-if="appliedCoupon" class="flex items-center justify-between text-green-700">
+                <span class="flex items-center gap-1.5">
+                  🎟️ {{ appliedCoupon.code }}
+                  <button type="button" @click="removeCoupon" class="text-[11px] text-earth-400 hover:text-red-500 underline">quitar</button>
+                </span>
+                <span class="font-semibold">−${{ formatPrice(discountAmount) }}</span>
+              </div>
+              <p v-if="couponError" class="text-xs text-red-600">{{ couponError }}</p>
               <div class="flex items-center justify-between pt-2 border-t border-earth-100 text-base">
                 <span class="font-bold text-earth-800">Total</span>
-                <span class="font-bold text-earth-900">${{ formatPrice(cart.totalPrice + shippingPrice) }}</span>
+                <span class="font-bold text-earth-900">${{ formatPrice(totalToPay) }}</span>
               </div>
               <p class="text-[11px] text-earth-400">IVA incluido</p>
             </div>
@@ -251,7 +259,7 @@
       <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
         <div class="min-w-0">
           <p class="text-[11px] text-earth-400 truncate">{{ selectedQuote?.label || 'Envío Estándar' }}</p>
-          <p class="text-base font-bold text-earth-900 leading-tight">${{ formatPrice(cart.totalPrice + shippingPrice) }}</p>
+          <p class="text-base font-bold text-earth-900 leading-tight">${{ formatPrice(totalToPay) }}</p>
         </div>
         <button
           @click="handlePay"
@@ -293,6 +301,15 @@ const form = reactive({
 const selectedMethod = ref('standard')
 const selectedBranchId = ref('')
 const checkoutLoading = ref(false)
+
+const route = useRoute()
+
+// 🎟️ Cupón aplicado (puede venir desde ?coupon= en la URL de recuperación)
+const appliedCoupon = ref(null)
+const couponChecking = ref(false)
+const couponError = ref('')
+
+const discountAmount = computed(() => Number(appliedCoupon.value?.discount) || 0)
 
 // Reglas de envío (fuente única: site_config.shipping vía useShipping).
 const {
@@ -367,6 +384,39 @@ const selectedQuote = computed(() => {
 })
 
 const shippingPrice = computed(() => selectedQuote.value?.price || 0)
+
+const totalToPay = computed(() => Math.max(0, cart.totalPrice + shippingPrice.value - discountAmount.value))
+
+// 🎟️ Aplica un cupón (desde la URL o manual) validándolo en el servidor.
+async function applyCoupon(code) {
+  if (!code) return
+  couponChecking.value = true
+  couponError.value = ''
+  try {
+    const res = await $fetch(
+      `/api/coupons/validate?code=${encodeURIComponent(code)}&subtotal=${cart.totalPrice}&shipping=${shippingPrice.value}`
+    )
+    if (res?.valid) {
+      appliedCoupon.value = res
+    } else {
+      couponError.value = res?.message || 'Cupón inválido'
+    }
+  } catch (e) {
+    couponError.value = 'No se pudo validar el cupón'
+  } finally {
+    couponChecking.value = false
+  }
+}
+
+function removeCoupon() {
+  appliedCoupon.value = null
+  couponError.value = ''
+}
+
+onMounted(() => {
+  const code = Array.isArray(route.query.coupon) ? route.query.coupon[0] : route.query.coupon
+  if (code) applyCoupon(String(code))
+})
 
 // Teléfono: normaliza a 10 dígitos (acepta prefijo +52 / 52)
 function normalizePhone(phone) {
@@ -456,6 +506,7 @@ async function handlePay() {
         shippingBranchName: selectedMethod.value === 'pickup' ? (selectedBranch.value?.name || '') : '',
         shippingBranchAddress: selectedMethod.value === 'pickup' ? (selectedBranch.value?.address || '') : '',
         customerEmail: form.email,
+        couponCode: appliedCoupon.value?.code || null,
         orderNote: cart.orderNote || '',
         isGift: form.isGift,
         giftMessage: form.giftMessage || '',

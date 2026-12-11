@@ -419,9 +419,13 @@ export default defineEventHandler(async (event) => {
     const note = session.metadata?.order_note || ''
     const isGift = session.metadata?.is_gift === '1'
     const gift = session.metadata?.gift_message || ''
+    const coupon = session.metadata?.discount_code
+      ? `🎟️ Cupón: ${session.metadata.discount_code} (−$${session.metadata.discount_amount || '0'})`
+      : ''
     return [
       note,
       isGift && gift ? `🎁 ES UN REGALO — Dedicatoria: ${gift}` : (isGift ? '🎁 ES UN REGALO' : ''),
+      coupon,
     ].filter(Boolean).join('\n') || null
   }
 

@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import Stripe from 'stripe'
 import { randomUUID } from 'node:crypto'
+import { findValidCoupon, computeDiscount } from '../../utils/coupons'
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
@@ -25,7 +26,7 @@ export default defineEventHandler(async (event) => {
   )
 
   try {
-    const { items, successUrl, cancelUrl, customerEmail, shippingCost, shippingLabel, shippingMethod, shippingCarrier, shippingService, shippingAddress, shippingBranchCode, shippingBranchName, shippingBranchAddress, orderNote, isGift, giftMessage } = body
+    const { items, successUrl, cancelUrl, customerEmail, shippingCost, shippingLabel, shippingMethod, shippingCarrier, shippingService, shippingAddress, shippingBranchCode, shippingBranchName, shippingBranchAddress, orderNote, isGift, giftMessage, couponCode } = body
 
     if (!items || items.length === 0) {
       throw createError({ statusCode: 400, message: 'El carrito está vacío' })
@@ -123,9 +124,9 @@ export default defineEventHandler(async (event) => {
     // Recalcular el costo de envío en el servidor (no confiar en el cliente).
     // Los precios de los items vienen en centavos; convertimos a pesos para
     // comparar contra los umbrales de site_config.shipping.
+    const subtotalMxn = items.reduce((acc, i) => acc + (Number(i.price) || 0) * (Number(i.quantity) || 0), 0) / 100
     let finalShippingCost = 0
     try {
-      const subtotalMxn = items.reduce((acc, i) => acc + (Number(i.price) || 0) * (Number(i.quantity) || 0), 0) / 100
       const { data: shipCfg } = await supabaseAdmin
         .from('site_config')
         .select('value')
@@ -153,6 +154,27 @@ export default defineEventHandler(async (event) => {
       finalShippingCost = 0
     }
 
+    // 🎟️ Cupón opcional: validar y calcular el descuento en el servidor.
+    let discountAmount = 0
+    let discountCode: string | null = null
+    let discountType: string | null = null
+    let discountValue = 0
+    try {
+      const coupon = await findValidCoupon(supabaseAdmin, couponCode, subtotalMxn)
+      if (coupon) {
+        discountCode = coupon.code
+        discountType = coupon.discount_type
+        discountValue = Number(coupon.discount_value) || 0
+        discountAmount = computeDiscount(coupon, subtotalMxn, finalShippingCost)
+        // Envío gratis: equivale a quitar el costo de envío, no requiere cupón en Stripe.
+        if (coupon.discount_type === 'free_shipping' && finalShippingCost > 0) {
+          finalShippingCost = 0
+        }
+      }
+    } catch (e: any) {
+      console.warn('No se pudo validar el cupón:', e?.message)
+    }
+
     // Agregar costo de envío si aplica
     if (finalShippingCost > 0) {
       const shipLabel = shippingLabel || 'Envío estándar'
@@ -167,6 +189,24 @@ export default defineEventHandler(async (event) => {
         },
         quantity: 1,
       })
+    }
+
+    // Cupón de descuento (porcentaje o monto fijo) para Stripe Checkout.
+    let stripeDiscountCouponId: string | null = null
+    if (discountAmount > 0 && discountType && discountType !== 'free_shipping') {
+      try {
+        const couponParams: Stripe.CouponCreateParams = { duration: 'once' }
+        if (discountType === 'percentage') {
+          couponParams.percent_off = Math.min(100, Math.max(0, discountValue))
+        } else {
+          couponParams.amount_off = Math.round(discountAmount * 100)
+          couponParams.currency = 'mxn'
+        }
+        const stripeCoupon = await stripe.coupons.create(couponParams)
+        stripeDiscountCouponId = stripeCoupon.id
+      } catch (e: any) {
+        console.warn('No se pudo crear el cupón en Stripe:', e?.message)
+      }
     }
 
     // Configurar la sesión de Stripe Checkout
@@ -214,12 +254,20 @@ export default defineEventHandler(async (event) => {
         shipping_state: (shippingAddress?.state || '').slice(0, 60),
         shipping_city: (shippingAddress?.city || '').slice(0, 60),
         shipping_neighborhood: (shippingAddress?.district || '').slice(0, 60),
+        // Cupón aplicado (para trazabilidad en la orden vía webhook)
+        discount_code: discountCode || '',
+        discount_amount: discountAmount ? String(discountAmount) : '',
       },
     }
 
     // Agregar email del cliente si se proporcionó
     if (customerEmail) {
       sessionParams.customer_email = customerEmail
+    }
+
+    // Aplicar el cupón de descuento (porcentaje/monto fijo) en Stripe
+    if (stripeDiscountCouponId) {
+      sessionParams.discounts = [{ coupon: stripeDiscountCouponId }]
     }
 
     const session = await stripe.checkout.sessions.create(sessionParams)
@@ -240,7 +288,7 @@ export default defineEventHandler(async (event) => {
         items,
         subtotal: subtotalPesos,
         shipping_cost: finalShippingCost,
-        total: subtotalPesos + finalShippingCost,
+        total: subtotalPesos + finalShippingCost - discountAmount,
         shipping_method: shippingMethod || shippingLabel || null,
         status: 'open',
       })

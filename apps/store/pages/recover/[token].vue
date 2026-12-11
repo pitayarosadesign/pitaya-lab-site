@@ -42,7 +42,11 @@ onMounted(async () => {
 
     if (res?.items?.length) {
       cart.restore(res.items)
-      await navigateTo('/checkout', { replace: true })
+      const coupon = Array.isArray(route.query.coupon) ? route.query.coupon[0] : route.query.coupon
+      const target = coupon
+        ? `/checkout?coupon=${encodeURIComponent(String(coupon))}`
+        : '/checkout'
+      await navigateTo(target, { replace: true })
       return
     }
 

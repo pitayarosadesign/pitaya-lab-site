@@ -268,6 +268,49 @@
         </div>
 
         <form @submit.prevent="sendNewsletter" class="space-y-4">
+          <!-- Plantillas guardadas -->
+          <div class="border border-gray-200 rounded-xl bg-gray-50 p-3 space-y-2">
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-medium text-gray-600 whitespace-nowrap">Plantilla:</label>
+              <select
+                v-model="selectedTemplateId"
+                @change="loadTemplate"
+                class="flex-1 px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none bg-white"
+              >
+                <option value="">— Seleccionar plantilla —</option>
+                <option v-for="t in newsletterTemplates" :key="t.id" :value="t.id">{{ t.name }}</option>
+              </select>
+              <button
+                type="button"
+                @click="deleteSelectedTemplate"
+                :disabled="!selectedTemplateId"
+                class="px-2.5 py-2 rounded-lg border border-gray-200 text-gray-500 hover:text-red-600 hover:border-red-200 text-sm disabled:opacity-40"
+                title="Borrar plantilla seleccionada"
+              >
+                🗑
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <input
+                v-model="newTemplateName"
+                type="text"
+                placeholder="Nombre (ej. Lanzamiento navideño)"
+                class="flex-1 px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none bg-white"
+              />
+              <button
+                type="button"
+                @click="saveTemplate"
+                :disabled="!canSaveTemplate || savingTemplate"
+                class="px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-900 text-white text-sm font-medium disabled:opacity-40"
+              >
+                {{ savingTemplate ? '…' : '💾 Guardar' }}
+              </button>
+            </div>
+            <p v-if="!newsletterTemplates.length" class="text-xs text-gray-400">
+              Aún no hay plantillas. Completa el formulario y guárdalo como plantilla para reutilizarlo.
+            </p>
+          </div>
+
           <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
             <!-- Columna izquierda: campos -->
             <div class="space-y-4">
@@ -446,6 +489,13 @@ const availableProducts = ref([])
 const productsLoading = ref(false)
 const newsletterHistory = ref(null)
 
+const newsletterTemplates = ref([])
+const selectedTemplateId = ref('')
+const newTemplateName = ref('')
+const savingTemplate = ref(false)
+
+const canSaveTemplate = computed(() => newTemplateName.value.trim() && newsletterForm.subject.trim())
+
 const newsletterRecipients = computed(() =>
   customers.value.filter(c => c.email && !c.unsubscribed_at).length
 )
@@ -492,6 +542,67 @@ async function loadNewsletterHistory() {
   }
 }
 
+async function loadNewsletterTemplates() {
+  try {
+    const res = await $fetch('/api/customers/newsletter-templates')
+    newsletterTemplates.value = res?.templates || []
+  } catch (e) {
+    console.error('Error cargando plantillas de newsletter:', e)
+    newsletterTemplates.value = []
+  }
+}
+
+function loadTemplate() {
+  const t = newsletterTemplates.value.find(x => x.id === selectedTemplateId.value)
+  if (!t) return
+  newsletterForm.subject = t.subject || ''
+  newsletterForm.intro = t.intro || ''
+  newsletterForm.heroImage = t.heroImage || ''
+  newsletterForm.productIds = Array.isArray(t.productIds) ? [...t.productIds] : []
+}
+
+async function persistNewsletterTemplates() {
+  await $fetch('/api/site/config', {
+    method: 'PUT',
+    body: { entries: [{ key: 'newsletter_templates', value: newsletterTemplates.value }] },
+  })
+}
+
+async function saveTemplate() {
+  if (!canSaveTemplate.value) return
+  savingTemplate.value = true
+  try {
+    const t = {
+      id: (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`),
+      name: newTemplateName.value.trim(),
+      subject: newsletterForm.subject,
+      intro: newsletterForm.intro,
+      heroImage: newsletterForm.heroImage,
+      productIds: [...newsletterForm.productIds],
+    }
+    newsletterTemplates.value.push(t)
+    await persistNewsletterTemplates()
+    newTemplateName.value = ''
+    selectedTemplateId.value = t.id
+  } catch (e) {
+    alert('No se pudo guardar la plantilla: ' + (e?.data?.message || e?.message))
+  } finally {
+    savingTemplate.value = false
+  }
+}
+
+async function deleteSelectedTemplate() {
+  if (!selectedTemplateId.value) return
+  if (!confirm('¿Borrar esta plantilla?')) return
+  newsletterTemplates.value = newsletterTemplates.value.filter(x => x.id !== selectedTemplateId.value)
+  selectedTemplateId.value = ''
+  try {
+    await persistNewsletterTemplates()
+  } catch (e) {
+    alert('No se pudo borrar la plantilla: ' + (e?.data?.message || e?.message))
+  }
+}
+
 function toggleProduct(id) {
   const i = newsletterForm.productIds.indexOf(id)
   if (i === -1) newsletterForm.productIds.push(id)
@@ -510,9 +621,12 @@ function openNewsletter() {
   newsletterForm.audience = 'all'
   newsletterError.value = ''
   newsletterResult.value = ''
+  selectedTemplateId.value = ''
+  newTemplateName.value = ''
   showNewsletterModal.value = true
   loadAvailableProducts()
   loadNewsletterHistory()
+  loadNewsletterTemplates()
 }
 
 function closeNewsletter() {

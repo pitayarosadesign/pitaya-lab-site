@@ -9,6 +9,12 @@
         </p>
       </div>
       <div class="flex items-center gap-3">
+        <NuxtLink
+          to="/carts/plantillas"
+          class="inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 hover:text-gray-900 bg-white border border-gray-200 px-3 py-2 rounded-lg transition-colors"
+        >
+          ✉️ Plantillas de correo
+        </NuxtLink>
         <select
           v-model="filterStatus"
           class="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-400"

@@ -1,0 +1,65 @@
+// 🎟️ Cupones — lógica compartida (validación y cálculo de descuento).
+// Usada por el endpoint de validación y por /api/checkout/create para que
+// el descuento se calcule SIEMPRE en el servidor (nunca confiar en el cliente).
+
+export interface CouponRecord {
+  id: string
+  code: string
+  discount_type: 'percentage' | 'fixed_amount' | 'free_shipping'
+  discount_value: number
+  minimum_order_amount: number
+  usage_limit: number | null
+  usage_count: number
+  starts_at: string | null
+  ends_at: string | null
+  is_active: boolean
+}
+
+// Busca un cupón activo y válido para el subtotal dado (sin envío).
+export async function findValidCoupon(
+  supabaseAdmin: any,
+  code: string | null | undefined,
+  subtotal: number
+): Promise<CouponRecord | null> {
+  const normalized = String(code || '').trim().toUpperCase()
+  if (!normalized) return null
+
+  const { data, error } = await supabaseAdmin
+    .from('coupons')
+    .select('*')
+    .eq('code', normalized)
+    .maybeSingle()
+
+  if (error || !data) return null
+  if (data.is_active !== true) return null
+
+  const now = new Date()
+  if (data.starts_at && new Date(data.starts_at) > now) return null
+  if (data.ends_at && new Date(data.ends_at) < now) return null
+  if (data.usage_limit != null && (Number(data.usage_count) || 0) >= Number(data.usage_limit)) return null
+  if (data.minimum_order_amount && subtotal < Number(data.minimum_order_amount)) return null
+
+  return data as CouponRecord
+}
+
+// Calcula el descuento en pesos para un cupón ya validado.
+// `shipping` solo se usa para el tipo `free_shipping`.
+export function computeDiscount(
+  coupon: CouponRecord,
+  subtotal: number,
+  shipping: number
+): number {
+  const value = Number(coupon.discount_value) || 0
+
+  if (coupon.discount_type === 'percentage') {
+    const amount = (subtotal * value) / 100
+    return Math.min(subtotal, Math.round(amount * 100) / 100)
+  }
+  if (coupon.discount_type === 'fixed_amount') {
+    return Math.min(subtotal, Math.max(0, value))
+  }
+  if (coupon.discount_type === 'free_shipping') {
+    return Math.max(0, shipping)
+  }
+  return 0
+}
