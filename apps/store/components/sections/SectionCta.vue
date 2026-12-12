@@ -28,19 +28,15 @@
       >
         {{ effectiveContent.button_text || 'Ver más' }}
       </a>
-      <!-- Fallback: botón de Amazon -->
+      <!-- Botón genérico dinámico (texto y link configurados en el panel) -->
       <a
-        v-else
-        :href="effectiveContent.button_link || 'https://www.amazon.com.mx/stores/PitayaLab/page/9A7C33BA-7EBF-41E8-9F0F-FEE7FE78A329'"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex items-center justify-center bg-amber-500 hover:bg-amber-600 px-10 py-5 rounded-full transition-all hover:shadow-xl hover:shadow-amber-900/30"
+        v-else-if="effectiveContent.button_link"
+        :href="effectiveContent.button_link"
+        :target="isExternalLink(effectiveContent.button_link) ? '_blank' : undefined"
+        :rel="isExternalLink(effectiveContent.button_link) ? 'noopener noreferrer' : undefined"
+        class="inline-flex items-center justify-center gap-2 bg-white text-primary-900 hover:bg-primary-50 font-semibold px-8 py-4 rounded-xl transition-all hover:shadow-lg"
       >
-        <img
-          src="/images/amazon-logo.svg"
-          alt="Amazon México"
-          class="h-8 w-auto"
-        />
+        {{ effectiveContent.button_text || 'Más información' }}
       </a>
     </div>
   </section>
@@ -57,5 +53,9 @@ const effectiveContent = computed(() => props.content || {})
 
 function isWhatsAppLink(link) {
   return /^https?:\/\/wa\.me\//i.test(link || '')
+}
+
+function isExternalLink(link) {
+  return /^https?:\/\//i.test(link || '')
 }
 </script>

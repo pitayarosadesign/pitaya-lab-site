@@ -35,7 +35,7 @@
       <SectionTrust :content="{ title: 'Envíos seguros a todo México', subtitle: 'Recibe tus productos de forma rápida y confiable' }" />
       <SectionScents :content="{ title: 'El arte de la fragancia', subtitle: 'Aromas', description: 'Cada aroma ha sido cuidadosamente seleccionado para ofrecerte una experiencia única.', show_all: true }" />
       <SectionReviews :content="{ title: 'Lo que dicen nuestros clientes', subtitle: 'Opiniones reales de quienes ya disfrutan PITAYA LAB' }" />
-      <SectionCta :content="{ title: '¿Listo para transformar tu hogar?', description: 'Descubre nuestra colección completa en Amazon y encuentra la fragancia perfecta para cada momento.', button_link: 'https://www.amazon.com.mx/stores/PitayaLab/page/9A7C33BA-7EBF-41E8-9F0F-FEE7FE78A329' }" />
+      <SectionCta :content="{ title: '¿Listo para transformar tu hogar?', description: 'Descubre nuestra colección completa en Amazon y encuentra la fragancia perfecta para cada momento.', button_text: 'Comprar en Amazon México', button_link: 'https://www.amazon.com.mx/stores/PitayaLab/page/9A7C33BA-7EBF-41E8-9F0F-FEE7FE78A329' }" />
     </div>
   </div>
 </template>

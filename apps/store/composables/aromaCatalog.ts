@@ -2,6 +2,8 @@
 // Mantienen la MISMA forma de datos que ya usa /catalog para que la
 // experiencia sea consistente en toda la tienda.
 
+import { parseNotes } from './useFragrance'
+
 export const GALLERY_FAMILIES = {
   floral: { label: 'Floral', emoji: '🌸' },
   oriental: { label: 'Oriental', emoji: '✨' },
@@ -16,29 +18,6 @@ export function familyLabel(key) {
 
 export function familyEmoji(key) {
   return GALLERY_FAMILIES[key]?.emoji || '🌸'
-}
-
-// Parsear notas aromáticas (SAL/COR/FONDO o formato simple separado por /).
-export function parseNotes(notes) {
-  if (!notes) return []
-  const raw = notes.split('/').map(n => n.trim()).filter(Boolean)
-  const order = ['SAL', 'COR', 'FONDO']
-  const ordered = order
-    .map(label => {
-      const found = raw.find(r => r.toUpperCase().startsWith(label))
-      if (!found) return null
-      return { label, values: found.replace(new RegExp(`^${label}\\.?\\s*`, 'i'), '') }
-    })
-    .filter(Boolean)
-
-  if (ordered.length > 0) return ordered
-
-  // Fallback: notas en formato simple agrupadas en una sola entrada.
-  if (raw.length > 0) {
-    return [{ label: 'Notas', values: raw.join(', ') }]
-  }
-
-  return []
 }
 
 // Mapear un perfil aromático crudo (fragrance_profiles) a la forma de ficha.
