@@ -24,6 +24,7 @@
           <option value="recovered">Recuperados</option>
           <option value="contacted">Contactados</option>
           <option value="converted">Convertidos</option>
+          <option value="superseded">Reemplazados</option>
           <option value="expired">Expirados</option>
         </select>
       </div>
@@ -95,7 +96,7 @@
                   {{ copiedId === cart.id ? '✓ Copiado' : '🔗 Copiar enlace' }}
                 </button>
                 <button
-                  v-if="cart.status !== 'converted' && cart.status !== 'contacted'"
+                  v-if="cart.status !== 'converted' && cart.status !== 'contacted' && cart.status !== 'superseded'"
                   @click="markContacted(cart)"
                   class="text-xs font-medium text-gray-500 hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors"
                 >
@@ -170,6 +171,7 @@ function statusLabel(status) {
     recovered: 'Recuperado',
     contacted: 'Contactado',
     converted: 'Convertido',
+    superseded: 'Reemplazado',
     expired: 'Expirado',
   }
   return labels[status] || status
@@ -181,6 +183,7 @@ function statusBadge(status) {
     recovered: 'bg-blue-50 text-blue-700 border border-blue-200',
     contacted: 'bg-purple-50 text-purple-700 border border-purple-200',
     converted: 'bg-green-50 text-green-700 border border-green-200',
+    superseded: 'bg-gray-50 text-gray-500 border border-gray-200',
     expired: 'bg-red-50 text-red-700 border border-red-200',
   }
   return colors[status] || 'bg-gray-50 text-gray-600 border border-gray-200'

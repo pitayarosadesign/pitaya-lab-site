@@ -1079,12 +1079,24 @@ export default defineEventHandler(async (event) => {
           console.warn('No se pudo registrar el uso del cupón:', e?.message)
         }
 
-        // 🛒 Marcar el carrito abandonado como convertido (ya pagó)
+        // 🛒 Marcar el carrito de esta sesión como convertido (ya pagó).
         try {
           await supabaseAdmin
             .from('abandoned_carts')
             .update({ status: 'converted', updated_at: new Date().toISOString() })
             .eq('stripe_session_id', session.id)
+
+          // Cerrar los carritos previos del mismo cliente: si retomó la compra
+          // en otra sesión, los viejos (open/expired) quedan como superseded.
+          const buyerEmail = String(session.customer_details?.email || '').trim().toLowerCase()
+          if (buyerEmail) {
+            await supabaseAdmin
+              .from('abandoned_carts')
+              .update({ status: 'superseded', updated_at: new Date().toISOString() })
+              .ilike('customer_email', buyerEmail)
+              .in('status', ['open', 'expired'])
+              .neq('stripe_session_id', session.id)
+          }
         } catch (e: any) {
           console.warn('No se pudo actualizar carrito abandonado:', e?.message)
         }
@@ -1111,12 +1123,38 @@ export default defineEventHandler(async (event) => {
             .eq('id', expiredOrders[0].id)
         }
 
-        // 🛒 Marcar el carrito abandonado como expirado (nunca pagó)
+        // 🛒 Resolver el carrito abandonado de la sesión expirada.
         try {
-          await supabaseAdmin
+          const { data: expiredCart } = await supabaseAdmin
             .from('abandoned_carts')
-            .update({ status: 'expired', updated_at: new Date().toISOString() })
+            .select('id, status, customer_email, created_at')
             .eq('stripe_session_id', expiredSession.id)
+            .maybeSingle()
+
+          // Solo actuamos si sigue abierto: si ya fue convertido o superseded
+          // (compró en esta u otra sesión) no lo regresamos a expired.
+          if (expiredCart && expiredCart.status === 'open') {
+            let nextStatus = 'expired'
+
+            // Si el mismo cliente ya tiene una orden pagada posterior a la
+            // creación de esta sesión, retomó la compra → superseded.
+            const email = String(expiredCart.customer_email || '').trim().toLowerCase()
+            if (email) {
+              const { data: paidOrders } = await supabaseAdmin
+                .from('orders')
+                .select('id')
+                .eq('payment_status', 'paid')
+                .ilike('customer_email', email)
+                .gt('created_at', expiredCart.created_at)
+                .limit(1)
+              if (paidOrders && paidOrders.length > 0) nextStatus = 'superseded'
+            }
+
+            await supabaseAdmin
+              .from('abandoned_carts')
+              .update({ status: nextStatus, updated_at: new Date().toISOString() })
+              .eq('id', expiredCart.id)
+          }
         } catch (e: any) {
           console.warn('No se pudo marcar carrito abandonado como expirado:', e?.message)
         }
