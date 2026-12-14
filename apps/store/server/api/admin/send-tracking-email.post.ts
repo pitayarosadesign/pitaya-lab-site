@@ -118,7 +118,7 @@ const brandBody = `
               </div>
         `
   try {
-    await resend.emails.send({
+    const { error: sendError } = await resend.emails.send({
       from: `${fromName} <${fromEmail}>`,
       to: customerEmail,
       subject: `📦 Tu pedido ${orderNumber} está en camino | PITAYA LAB`,
@@ -129,6 +129,10 @@ const brandBody = `
         body: brandBody,
       }),
     })
+    if (sendError) {
+      console.error('Error enviando correo de seguimiento (Resend):', sendError)
+      return { error: sendError.message || 'Error enviando correo', sent: false }
+    }
     return { sent: true, to: customerEmail }
   } catch (e: any) {
     console.error('Error enviando correo de seguimiento:', e?.message || e)

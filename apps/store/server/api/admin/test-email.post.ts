@@ -42,7 +42,7 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    await resend.emails.send({
+    const { error: sendError } = await resend.emails.send({
       from: `${fromName} <${fromEmail}>`,
       to,
       subject: '🧪 Correo de prueba | PITAYA LAB',
@@ -67,6 +67,10 @@ export default defineEventHandler(async (event) => {
         </div>
       `,
     })
+    if (sendError) {
+      console.error('Error enviando correo de prueba (Resend):', sendError)
+      return { error: sendError.message || 'Error enviando correo', sent: false }
+    }
     return { sent: true, to }
   } catch (e: any) {
     console.error('Error enviando correo de prueba:', e?.message || e)

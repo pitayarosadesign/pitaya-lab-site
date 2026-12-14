@@ -152,7 +152,7 @@ export default defineEventHandler(async (event) => {
               </div>
         `
   try {
-    await resend.emails.send({
+    const { error: sendError } = await resend.emails.send({
       from: `${fromName} <${fromEmail}>`,
       to: customerEmail,
       subject: `🎉 Tu pedido ${orderNumber} fue entregado | PITAYA LAB`,
@@ -163,6 +163,10 @@ export default defineEventHandler(async (event) => {
         body: brandBody,
       }),
     })
+    if (sendError) {
+      console.error('Error enviando correo de entrega (Resend):', sendError)
+      return { error: sendError.message || 'Error enviando correo', sent: false }
+    }
     return { sent: true, to: customerEmail }
   } catch (e: any) {
     console.error('Error enviando correo de entrega:', e?.message || e)

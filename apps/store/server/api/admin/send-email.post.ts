@@ -52,7 +52,7 @@ export default defineEventHandler(async (event) => {
   const resend = new Resend(config.resendApiKey)
 
   try {
-    await resend.emails.send({
+    const { error: sendError } = await resend.emails.send({
       from: `${fromName} <${fromEmail}>`,
       to,
       replyTo: contactEmail,
@@ -63,6 +63,10 @@ export default defineEventHandler(async (event) => {
         body: html,
       }),
     })
+    if (sendError) {
+      console.error('Error enviando correo (Resend):', sendError)
+      return { error: sendError.message || 'Error enviando correo', sent: false }
+    }
     return { sent: true, to }
   } catch (e: any) {
     console.error('Error enviando correo:', e?.message || e)
