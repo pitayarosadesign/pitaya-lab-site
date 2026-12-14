@@ -47,7 +47,7 @@
               </div>
               <div class="md:col-span-2">
                 <label class="block text-sm font-medium text-earth-700 mb-1">Email *</label>
-                <input v-model="form.email" type="email" placeholder="tu@correo.com" class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all" />
+                <input v-model="form.email" type="email" placeholder="tu@correo.com" class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all" @blur="scheduleCapture" />
               </div>
               <div>
                 <label class="block text-sm font-medium text-earth-700 mb-1">Código postal *</label>
@@ -279,6 +279,8 @@
 </template>
 
 <script setup>
+import { ensureClientToken } from '~/stores/cart'
+
 usePageSeo('/checkout', {
   title: 'Finalizar compra | PITAYA LAB',
   description: 'Elige tu método de envío y completa tu compra de forma segura.',
@@ -503,13 +505,62 @@ async function fetchQuote() {
   }
 }
 
+// 📩 Captura del carrito abandonado apenas se escribe el email (blur + debounce).
+// Comparte el upsert con /checkout/create vía client_token; handlePay espera a
+// que termine cualquier captura en vuelo para evitar la carrera.
+let captureTimer = null
+let captureInFlight = null
+
+function captureAbandoned() {
+  const email = String(form.email || '').trim()
+  if (!email.includes('@')) return
+
+  captureInFlight = $fetch('/api/checkout/capture', {
+    method: 'POST',
+    body: {
+      token: ensureClientToken(),
+      email,
+      name: form.name || undefined,
+      phone: form.phone || undefined,
+      items: cart.getCheckoutItems(),
+    },
+  })
+    .catch((e) => {
+      console.warn('No se pudo capturar el carrito abandonado:', e?.message || e)
+    })
+    .finally(() => {
+      captureInFlight = null
+    })
+}
+
+function scheduleCapture() {
+  const email = String(form.email || '').trim()
+  if (!email.includes('@')) return
+  if (captureTimer) clearTimeout(captureTimer)
+  captureTimer = setTimeout(() => {
+    captureTimer = null
+    captureAbandoned()
+  }, 1500)
+}
+
 async function handlePay() {
   if (!canPay.value) return
   checkoutLoading.value = true
   try {
+    // Evitar la carrera /capture ↔ /create: cancelar la captura pendiente y
+    // esperar a que termine la que esté en vuelo antes de crear la sesión.
+    if (captureTimer) {
+      clearTimeout(captureTimer)
+      captureTimer = null
+    }
+    if (captureInFlight) {
+      await captureInFlight
+    }
+
     const response = await $fetch('/api/checkout/create', {
       method: 'POST',
       body: {
+        clientToken: ensureClientToken(),
         items: cart.getCheckoutItems(),
         shippingCost: shippingPrice.value,
         shippingLabel: selectedQuote.value?.label || 'Envío',

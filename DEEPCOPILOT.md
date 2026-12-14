@@ -131,3 +131,24 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - Claves: `free_shipping_min` (799, domicilio gratis), `shipping_fee` (99, estándar), `point_post_free_min` (299, Punto Post gratis desde este monto).
 - Punto Post: disponible a cualquier monto (sujeto a cobertura CP), cobra la tarifa cotizada por Envía y es gratis solo desde `point_post_free_min`.
 - Configurable en **Admin → Editor del Sitio → Globales → Envíos** (`ShippingEditor.vue`). La leyenda del carrito usa `shipping_fee` como "desde $X".
+
+## Carritos abandonados: captura temprana + upsert
+
+### Flujo
+- `client_token` (localStorage `pitaya-cart-token`, UUID del navegador) identifica la fila de `abandoned_carts` de cada sesión. Se crea en `cart.init()` y se **regenera en `cart.clearCart()`** (que `checkout/success.vue` ejecuta al montar) para que el token de una compra terminada no "resetee" su fila convertida.
+- `POST /api/checkout/capture` (`checkout/capture.post.ts`) se dispara en el **blur** del email con debounce de 1.5 s (`pages/checkout/index.vue` → `scheduleCapture`). Captura email/nombre/teléfono/items + subtotal (sin envío ni descuento aún).
+- `POST /api/checkout/create` crea la sesión de Stripe y luego agrega `stripe_session_id` sobre la MISMA fila vía el upsert compartido.
+
+### Upsert compartido (anti-carrera + candado)
+- `apps/store/server/utils/upsertAbandonedCart.ts` → `upsertAbandonedCart(supabaseAdmin, clientToken, fields)`.
+- Actualiza la fila activa más reciente del token (open/expired/recovered/contacted). **Nunca** toca `converted`/`superseded`: si el token solo apunta a una fila terminal, inserta una fila nueva.
+- `recover_token` (enlace de recuperación del admin) solo se genera al insertar, para no romper los enlaces existentes.
+- `handlePay` cancela la captura pendiente y espera la que esté en vuelo antes de llamar a `/create` (mitiga la carrera /capture ↔ /create).
+
+### Barrido en checkout.session.completed
+- Marca `converted` la fila de la sesión pagada y `superseded` las demás `open`/`expired` del mismo correo con `.or('stripe_session_id.is.null,stripe_session_id.neq.' + id)` (incluye las filas capturadas antes de Stripe, sin session id).
+
+### Estado / pendiente
+- ✅ Upsert compartido, token regenerado en `clearCart`, candado server-side, `.or()` corregido.
+- ⏳ Aplicar la migración `054_abandoned_carts_client_token.sql` en Supabase antes de usar `/capture`.
+- ⏳ Definir retención/limpieza de carritos `open` viejos (PII de no-compradores). El `beforeunload` + `sendBeacon` para cubrir el blur incompleto quedó descartado por ahora.

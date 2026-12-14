@@ -1095,7 +1095,7 @@ export default defineEventHandler(async (event) => {
               .update({ status: 'superseded', updated_at: new Date().toISOString() })
               .ilike('customer_email', buyerEmail)
               .in('status', ['open', 'expired'])
-              .neq('stripe_session_id', session.id)
+              .or(`stripe_session_id.is.null,stripe_session_id.neq.${session.id}`)
           }
         } catch (e: any) {
           console.warn('No se pudo actualizar carrito abandonado:', e?.message)

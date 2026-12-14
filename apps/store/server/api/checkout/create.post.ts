@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import Stripe from 'stripe'
-import { randomUUID } from 'node:crypto'
 import { findValidCoupon, computeDiscount } from '../../utils/coupons'
+import { upsertAbandonedCart } from '../../utils/upsertAbandonedCart'
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
   )
 
   try {
-    const { items, successUrl, cancelUrl, customerEmail, shippingCost, shippingLabel, shippingMethod, shippingCarrier, shippingService, shippingAddress, shippingBranchCode, shippingBranchName, shippingBranchAddress, orderNote, isGift, giftMessage, couponCode } = body
+    const { items, successUrl, cancelUrl, customerEmail, clientToken, shippingCost, shippingLabel, shippingMethod, shippingCarrier, shippingService, shippingAddress, shippingBranchCode, shippingBranchName, shippingBranchAddress, orderNote, isGift, giftMessage, couponCode } = body
 
     if (!items || items.length === 0) {
       throw createError({ statusCode: 400, message: 'El carrito está vacío' })
@@ -272,16 +272,17 @@ export default defineEventHandler(async (event) => {
 
     const session = await stripe.checkout.sessions.create(sessionParams)
 
-    // 🛒 Registrar carrito abandonado para recuperarlo desde el panel.
+    // 🛒 Registrar/actualizar el carrito abandonado (upsert compartido con
+    // /api/checkout/capture vía client_token). /create solo agrega el
+    // stripe_session_id sobre la fila que ya capturó el email.
     // No bloquea el checkout si falla (mejor perder el registro que la venta).
     try {
       const subtotalPesos = items.reduce(
         (acc: number, i: any) => acc + (Number(i.price) || 0) * (Number(i.quantity) || 0),
         0
       ) / 100
-      await supabaseAdmin.from('abandoned_carts').insert({
+      await upsertAbandonedCart(supabaseAdmin, clientToken, {
         stripe_session_id: session.id,
-        recover_token: randomUUID(),
         customer_email: customerEmail || shippingAddress?.email || null,
         customer_name: shippingAddress?.name || null,
         customer_phone: shippingAddress?.phone || null,
@@ -290,7 +291,6 @@ export default defineEventHandler(async (event) => {
         shipping_cost: finalShippingCost,
         total: subtotalPesos + finalShippingCost - discountAmount,
         shipping_method: shippingMethod || shippingLabel || null,
-        status: 'open',
       })
     } catch (e: any) {
       console.warn('No se pudo registrar el carrito abandonado:', e?.message)

@@ -92,6 +92,52 @@ function saveOrderNote(note: string) {
   }
 }
 
+// Helper para cargar/guardar/regenerar el token de sesión del carrito.
+// Identifica la fila de `abandoned_carts` del navegador para el upsert
+// compartido entre /api/checkout/capture y /api/checkout/create.
+const CLIENT_TOKEN_KEY = 'pitaya-cart-token'
+
+function generateClientToken(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  // Fallback sin crypto.randomUUID (navegadores viejos): UUID v4.
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0
+    const v = c === 'x' ? r : (r & 0x3) | 0x8
+    return v.toString(16)
+  })
+}
+
+function loadClientToken(): string | null {
+  if (import.meta.client) {
+    try {
+      return localStorage.getItem(CLIENT_TOKEN_KEY)
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+function saveClientToken(token: string) {
+  if (import.meta.client) {
+    try {
+      localStorage.setItem(CLIENT_TOKEN_KEY, token)
+    } catch (e) {
+      console.warn('Error guardando token de carrito:', e)
+    }
+  }
+}
+
+export function ensureClientToken(): string {
+  const existing = loadClientToken()
+  if (existing) return existing
+  const token = generateClientToken()
+  saveClientToken(token)
+  return token
+}
+
 export const useCartStore = defineStore('cart', {
   state: (): CartState => ({
     items: [],
@@ -128,6 +174,7 @@ export const useCartStore = defineStore('cart', {
     init() {
       this.items = loadCart()
       this.orderNote = loadOrderNote()
+      ensureClientToken()
     },
 
     setOrderNote(note: string) {
@@ -205,6 +252,10 @@ export const useCartStore = defineStore('cart', {
       this.orderNote = ''
       saveCart(this.items)
       saveOrderNote('')
+      // 🔁 Regenerar el token del carrito: el token de la compra que acaba de
+      // terminar no debe poder "resetear" su fila ya convertida en una futura
+      // compra (respaldo al candado server-side de upsertAbandonedCart).
+      saveClientToken(generateClientToken())
     },
 
     // Recuperar un carrito abandonado (ej. enlace de recuperación del panel)
