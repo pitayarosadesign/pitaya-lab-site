@@ -5,6 +5,7 @@ import { Resend } from 'resend'
 // El admin llama a este endpoint del store pasando el correo de prueba.
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
+  requireAdminApiToken(event, config.adminApiToken)
 
   if (!config.resendApiKey || config.resendApiKey === 're_...') {
     return { error: 'Resend no configurado', sent: false }
@@ -72,4 +73,3 @@ export default defineEventHandler(async (event) => {
     return { error: e?.message || 'Error enviando correo', sent: false }
   }
 })
-

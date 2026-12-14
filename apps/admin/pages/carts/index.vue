@@ -96,6 +96,13 @@
                   {{ copiedId === cart.id ? '✓ Copiado' : '🔗 Copiar enlace' }}
                 </button>
                 <button
+                  v-if="cart.customer_email && cart.status !== 'converted' && cart.status !== 'superseded'"
+                  @click="openEmailModal(cart)"
+                  class="inline-flex items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700 bg-primary-50 hover:bg-primary-100 px-3 py-1.5 rounded-lg transition-colors"
+                >
+                  ✉️ Enviar correo
+                </button>
+                <button
                   v-if="cart.status !== 'converted' && cart.status !== 'contacted' && cart.status !== 'superseded'"
                   @click="markContacted(cart)"
                   class="text-xs font-medium text-gray-500 hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors"
@@ -115,6 +122,88 @@
       <h3 class="text-lg font-semibold text-gray-900 mb-2">No hay carritos abandonados</h3>
       <p class="text-sm text-gray-500">Cuando un cliente llegue al pago y no complete la compra, aparecerá aquí.</p>
     </div>
+
+    <!-- Modal de envío de correo -->
+    <div v-if="emailCart" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-black/40" @click="closeEmailModal"></div>
+      <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-2xl p-6 max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-gray-900">✉️ Enviar correo de recuperación</h3>
+          <button @click="closeEmailModal" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">×</button>
+        </div>
+
+        <div class="mb-4 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
+          <p class="text-gray-700">
+            <strong>{{ emailCart.customer_name || 'Cliente' }}</strong>
+            <span class="text-gray-400"> · </span>
+            <span class="text-gray-500">{{ emailCart.customer_email }}</span>
+          </p>
+        </div>
+
+        <form @submit.prevent="sendEmail" class="space-y-4">
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Plantilla</label>
+            <select
+              v-model="emailForm.templateKey"
+              @change="applyEmailTemplate"
+              class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none"
+            >
+              <option v-for="(t, key) in emailTemplates" :key="key" :value="key">{{ t.name }}</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Asunto</label>
+            <input
+              v-model="emailForm.subject"
+              type="text"
+              required
+              class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Cuerpo del correo</label>
+            <textarea
+              v-model="emailForm.body"
+              rows="10"
+              required
+              class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none resize-y leading-relaxed"
+            ></textarea>
+            <p class="text-xs text-gray-400 mt-1">
+              Marcadores ya reemplazados con los datos del carrito. Puedes editar antes de enviar.
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-gray-600 mb-1">Vista previa</label>
+            <div class="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700 whitespace-pre-line max-h-56 overflow-y-auto">
+              {{ emailForm.body || '—' }}
+            </div>
+          </div>
+
+          <p v-if="emailError" class="text-xs text-red-600">{{ emailError }}</p>
+          <p v-if="emailResult" class="text-xs text-green-700">{{ emailResult }}</p>
+
+          <div class="flex gap-2 pt-2">
+            <button
+              type="button"
+              @click="closeEmailModal"
+              class="flex-1 px-4 py-2 rounded-lg border border-gray-200 text-gray-600 text-sm font-medium hover:bg-gray-50 transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              :disabled="sendingEmail"
+              class="flex-1 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium transition-colors disabled:opacity-50"
+            >
+              {{ sendingEmail ? 'Enviando...' : 'Enviar correo' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -124,6 +213,14 @@ const loading = ref(true)
 const carts = ref([])
 const filterStatus = ref('')
 const copiedId = ref('')
+
+// ---------- Envío de correo de recuperación ----------
+const emailCart = ref(null)
+const emailTemplates = ref({})
+const emailForm = reactive({ templateKey: 'reminder', subject: '', body: '' })
+const sendingEmail = ref(false)
+const emailError = ref('')
+const emailResult = ref('')
 
 const filteredCarts = computed(() => {
   if (!filterStatus.value) return carts.value
@@ -228,6 +325,91 @@ async function markContacted(cart) {
   } catch (e) {
     console.error('Error marcando como contactado:', e)
     alert('No se pudo actualizar el estado.')
+  }
+}
+
+async function openEmailModal(cart) {
+  emailError.value = ''
+  emailResult.value = ''
+  emailCart.value = cart
+
+  if (!Object.keys(emailTemplates.value).length) {
+    try {
+      const res = await $fetch('/api/carts/templates')
+      emailTemplates.value = res?.templates || {}
+    } catch (e) {
+      console.error('Error cargando plantillas:', e)
+      alert('No se pudieron cargar las plantillas de correo.')
+      emailCart.value = null
+      return
+    }
+  }
+
+  emailForm.templateKey = 'reminder'
+  applyEmailTemplate()
+}
+
+function closeEmailModal() {
+  emailCart.value = null
+  emailError.value = ''
+  emailResult.value = ''
+}
+
+// Reemplaza los marcadores de la plantilla con los datos del carrito actual.
+function applyEmailTemplate() {
+  const t = emailTemplates.value[emailForm.templateKey]
+  if (!t || !emailCart.value) return
+
+  const cart = emailCart.value
+  const name = cart.customer_name || 'cliente'
+  const token = cart.recover_token || ''
+  const productList = Array.isArray(cart.items)
+    ? cart.items
+        .map(i => {
+          const qty = Number(i.quantity) || 1
+          const label = i.baseName || String(i.name || '').split(' - ')[0] || 'Producto'
+          const price = Number(i.price) || 0
+          return `• ${label}${qty > 1 ? ` × ${qty}` : ''} — $${(price / 100).toLocaleString('es-MX', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}`
+        })
+        .join('\n')
+    : ''
+
+  const replace = text =>
+    String(text || '')
+      .split('[Nombre]').join(name)
+      .split('[Lista de productos del carrito]').join(productList)
+      .split('[TOKEN]').join(token)
+
+  emailForm.subject = replace(t.subject)
+  emailForm.body = replace(t.body)
+}
+
+async function sendEmail() {
+  if (!emailCart.value) return
+  sendingEmail.value = true
+  emailError.value = ''
+  emailResult.value = ''
+
+  try {
+    const res = await $fetch('/api/carts/send', {
+      method: 'POST',
+      body: {
+        id: emailCart.value.id,
+        templateKey: emailForm.templateKey,
+        subject: emailForm.subject,
+        body: emailForm.body,
+      },
+    })
+    emailCart.value.status = 'contacted'
+    emailResult.value = `✅ Correo enviado a ${res.email}`
+    setTimeout(closeEmailModal, 1200)
+  } catch (e) {
+    emailError.value = e?.data?.message || e?.message || 'Error enviando el correo'
+  } finally {
+    sendingEmail.value = false
   }
 }
 </script>

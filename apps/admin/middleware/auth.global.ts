@@ -1,7 +1,8 @@
 export default defineNuxtRouteMiddleware(async (to, from) => {
-  // 🔓 BYPASS SOLO PARA DESARROLLO LOCAL (pruebas de la migración sin login).
-  // NUNCA aplica en producción (NODE_ENV = 'production'), el guard real se mantiene.
-  // Revertir/eliminar este bloque al abrir PR hacia main si ya no es necesario probar.
+  // 🔓 BYPASS solo en desarrollo local (sin login). En producción
+  // (NODE_ENV = 'production') este bloque no aplica y el guard de sesión se
+  // mantiene activo. El panel en producción queda además detrás de Vercel
+  // Authentication (All Deployments).
   if (process.env.NODE_ENV === 'development') {
     return
   }

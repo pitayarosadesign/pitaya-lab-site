@@ -6,6 +6,7 @@ import { Resend } from 'resend'
 // Incluye un CTA de dejar una reseña del producto.
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
+  requireAdminApiToken(event, config.adminApiToken)
 
   if (!config.resendApiKey || config.resendApiKey === 're_...') {
     return { error: 'Resend no configurado', sent: false }

@@ -743,18 +743,12 @@ async function saveEmailConfig() {
 async function testEmail() {
   testingEmail.value = true
   try {
-    // Llamar endpoint real del store para enviar el correo de prueba
+    // Llama al proxy del admin, que añade el token compartido y reenvía al store.
     const target = email.adminEmail || email.fromEmail
-    const { public: runtimePublic } = useRuntimeConfig()
-    const storeUrl = (runtimePublic && runtimePublic.storeUrl) || 'https://www.pitayalab.com.mx'
-    const base = storeUrl.replace(/\/+$/, '')
-
-    const res = await fetch(base + '/api/admin/test-email', {
+    const data = await $fetch('/api/admin/test-email', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: target }),
+      body: { email: target },
     })
-    const data = await res.json()
 
     if (data && data.sent) {
       alert('✅ Correo de prueba enviado a ' + data.to + '. Revisa tu bandeja de entrada.')
@@ -762,7 +756,7 @@ async function testEmail() {
       alert('Error al enviar correo de prueba: ' + (data?.error || 'Respuesta inesperada del servidor'))
     }
   } catch (e) {
-    alert('Error al enviar correo de prueba: ' + e.message)
+    alert('Error al enviar correo de prueba: ' + (e?.data?.message || e?.message || 'Error'))
   } finally {
     testingEmail.value = false
   }

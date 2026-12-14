@@ -8,6 +8,7 @@ import { emailLayout, BRAND } from '../../utils/emailLayout'
 // Registra la campaña y sus destinatarios para poder filtrar "no enviados".
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
+  requireAdminApiToken(event, config.adminApiToken)
 
   if (!config.resendApiKey || config.resendApiKey === 're_...') {
     return { error: 'Resend no configurado', sent: false }

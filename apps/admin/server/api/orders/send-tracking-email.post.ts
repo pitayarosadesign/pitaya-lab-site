@@ -9,7 +9,10 @@ export default defineEventHandler(async (event) => {
   try {
     const res = await fetch(storeUrl + '/api/admin/send-tracking-email', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-api-token': config.adminApiToken,
+      },
       body: JSON.stringify(body),
     })
 

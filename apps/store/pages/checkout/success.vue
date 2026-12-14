@@ -285,8 +285,20 @@ onMounted(async () => {
     try {
       const gtag = window.gtag
       if (typeof gtag === 'function') {
+        // 🔐 Conversiones Avanzadas: datos del cliente normalizados para que
+        // Google Ads pueda asociar la conversión a cuentas de Google.
+        const email = purchaseEmail ? purchaseEmail.trim().toLowerCase() : undefined
+        const phoneNumber = normalizePhoneE164(purchasePhone)
+
+        if (email || phoneNumber) {
+          gtag('set', 'user_data', {
+            email: email || undefined,
+            phone_number: phoneNumber || undefined,
+          })
+        }
+
         gtag('event', 'conversion', {
-          send_to: 'AW-16871775485/OFjgCKHA2KEaEP25i-0-',
+          send_to: 'AW-16871775485/9UHmCJzbtMwdEP25i-0-',
           value: orderTotal.value > 0 ? orderTotal.value : purchaseValue,
           currency: 'MXN',
           transaction_id: orderNumber.value,
@@ -339,10 +351,20 @@ function loadGoogleCustomerReviews() {
   document.head.appendChild(script)
 }
 
+// 📞 Normaliza teléfono a E.164 (MX): "+52" + 10 dígitos.
+// Devuelve undefined si no hay teléfono o el formato no es reconocible,
+// para que Google Ads no emita advertencias por un número mal formado.
+function normalizePhoneE164(raw) {
+  if (!raw) return undefined
+  const digits = String(raw).replace(/\D/g, '')
+  if (digits.length === 10) return `+52${digits}`
+  if (digits.length === 12 && digits.startsWith('52')) return `+${digits}`
+  return undefined
+}
+
 useSeoMeta({
   title: 'Compra Exitosa | PITAYA LAB',
   description: 'Gracias por tu compra en PITAYA LAB. Recibirás la confirmación por correo.',
   robots: 'noindex, nofollow',
 })
 </script>
-

@@ -52,7 +52,7 @@ Eventos cableados:
 
 ### Estado
 - ✅ Píxel base en head, eventos de conversión, CAPI, `content_ids` alineados, `em`/`ph` hasheados.
-- ⏳ Pendiente (opcional): nada. Dataset Quality se consulta desde el panel de Meta.
+- Dataset Quality se consulta desde el panel de Meta (sin pendientes de código).
 
 ## Envía Fulfillment (3PL)
 
@@ -98,12 +98,12 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 
 | Evento | URL | Endpoint | Estado |
 |---|---|---|---|
-| `onOrderUpdate` | `/api/shipping/envia-fulfillment-webhook` | `.../envia-fulfillment-webhook.post.ts` | stub (loguea) |
-| `onOrderDelete` | `/api/shipping/envia-fulfillment-webhook-delete` | `...-delete.post.ts` | stub (loguea) |
+| `onOrderUpdate` | `/api/shipping/envia-fulfillment-webhook` | `.../envia-fulfillment-webhook.post.ts` | implementado (mapea `fulfillment_status` + guía) |
+| `onOrderDelete` | `/api/shipping/envia-fulfillment-webhook-delete` | `...-delete.post.ts` | implementado (marca `cancelled`) |
 | `onInventoryModification` | `/api/shipping/envia-fulfillment-webhook-inventory` | `...-inventory.post.ts` | implementado (parseo defensivo + log) |
 
 - `onInventoryModification` actualiza `stock` por SKU o `envia_variant_id`; SIEMPRE loguea el payload crudo para afinar el contrato.
-- `onOrderUpdate`/`onOrderDelete` quedan como stubs hasta capturar el payload real de la primera venta.
+- `onOrderUpdate`/`onOrderDelete` mapean el estado a `orders.fulfillment_status` de forma defensiva (parsing tolerante + log del payload crudo para afinar el contrato con la primera venta real). Helper compartido: `apps/store/server/utils/enviaFulfillmentWebhook.ts`.
 
 ### Variables de entorno (Vercel, proyecto tienda)
 - `ENVIA_FULFILLMENT_TOKEN` (secreto, Bearer). Requerido.
@@ -113,8 +113,6 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - `SHIPPING_ORIGIN_ZIP` (default `45236`) — CP origen de las cotizaciones en vivo (`quote.post.ts`).
 
 ### Pendiente
-- Alinear 3 SKUs con Envía: `BR-KIYO225`, `AC-SANT15`, `BR-PALO225` (no sincronizan stock ni se crean órdenes hasta coincidir).
-- Implementar `onOrderUpdate`/`onOrderDelete` cuando llegue el primer payload real (primera venta).
 - Envía.com **tracking** (guías de paquetería) es OTRO producto distinto: endpoint `POST /api/shipping/envia-webhook` (`apps/store/server/api/shipping/envia-webhook.post.ts`).
 
 ## Kits virtuales (bundles por disponibilidad)
@@ -124,7 +122,7 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - Disponibilidad = `min(floor(stock_componente / cantidad))` entre componentes. Helper: `apps/store/server/utils/kitStock.ts` (`getKitStockMap`), aplicado en `products/index.get.ts`, `products/[slug].get.ts` y `checkout/create.post.ts`.
 - Envía crea el kit desde su panel: Inventario → "Agregar kit" (manual o masivo). El SKU del kit lo CREA Envía (no requiere SKU previo) y debe coincidir con el de nuestro admin. Export `.xlsx` para carga masiva: `apps/admin/server/api/kits/export-envia.get.ts` (columnas `Bundle SKU* | Bundle Name | Product SKU* | Product Quantity`; SKU y nombre del kit solo en la primera fila de cada kit). Generador nativo sin deps: `apps/admin/server/utils/xlsx.ts`.
 - Gestión: admin → **Kits** (`apps/admin/pages/kits/index.vue` + `apps/admin/server/api/kits/*`). Crear/editar/eliminar/registrar sin tocar código.
-- IMPORTANTE: aplicar las migraciones 044 y 045 en Supabase antes de usar kits (el helper del store es resiliente y no rompe si la tabla no existe).
+- ✅ Migraciones `044_kit_items.sql` y `045_kit_items_variant.sql` aplicadas en Supabase.
 
 ## Reglas de envío (site_config.shipping)
 
@@ -150,5 +148,19 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 
 ### Estado / pendiente
 - ✅ Upsert compartido, token regenerado en `clearCart`, candado server-side, `.or()` corregido.
-- ⏳ Aplicar la migración `054_abandoned_carts_client_token.sql` en Supabase antes de usar `/capture`.
+- ✅ Migración `054_abandoned_carts_client_token.sql` aplicada en Supabase.
 - ⏳ Definir retención/limpieza de carritos `open` viejos (PII de no-compradores). El `beforeunload` + `sendBeacon` para cubrir el blur incompleto quedó descartado por ahora.
+
+## Envío de correo de recuperación (carritos abandonados)
+
+- Botón "✉️ Enviar correo" en `apps/admin/pages/carts/index.vue` → modal con plantilla editable (Recordatorio / Empujón final 10%) y marcadores `[Nombre]`, `[Lista de productos del carrito]`, `[TOKEN]`.
+- Plantillas compartidas: `apps/admin/server/utils/abandonedCartTemplates.ts` (usadas por `carts/templates.get.ts` y `carts/send.post.ts`).
+- `apps/admin/server/api/carts/send.post.ts`: renderiza el HTML (productos + botón de recuperación) y reenvía al store; marca el carrito `contacted`.
+- `apps/store/server/api/admin/send-email.post.ts`: envía por Resend envuelto en `emailLayout`, usando el remitente de `email_config`.
+
+## Seguridad de endpoints internos (admin ↔ store)
+
+- Token compartido `ADMIN_API_TOKEN` (secreto; en `.env` local y en Vercel, proyectos tienda y admin). No va en git.
+- Store: `apps/store/server/utils/requireAdminApiToken.ts` valida el header `x-admin-api-token` con `timingSafeEqual` (fail closed: 503 si no está configurado, 401 si no coincide). Protege todos los `/api/admin/*` del store: `newsletter`, `send-tracking-email`, `send-delivered-email`, `test-email`, `send-email`.
+- Admin: los proxies (`customers/newsletter.post.ts`, `carts/send.post.ts`, `orders/send-tracking-email.post.ts`, `orders/send-delivered-email.post.ts`, `admin/test-email.post.ts`) reenvían al store con ese header.
+- Panel admin: protegido en Vercel con **Deployment Protection → All Deployments + Vercel Authentication** (cubre también los `/api/*` del admin). La tienda pública **no** debe llevar esta protección.
