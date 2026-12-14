@@ -158,6 +158,25 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - `apps/admin/server/api/carts/send.post.ts`: renderiza el HTML (productos + botón de recuperación) y reenvía al store; marca el carrito `contacted`.
 - `apps/store/server/api/admin/send-email.post.ts`: envía por Resend envuelto en `emailLayout`, usando el remitente de `email_config`.
 
+## Correos (Resend): gotchas y variables
+
+### Patrón del SDK de Resend v6
+- `resend.emails.send()` **no lanza** ante errores de API (dominio/remitente no verificado, cuota, key inválida); devuelve `{ data, error }`.
+- Por eso los endpoints de correo del store (`admin/send-email`, `send-tracking-email`, `send-delivered-email`, `test-email`) y el webhook de checkout hacen `const { error: sendError } = await resend.emails.send(...)` y revisan `sendError` antes de reportar éxito.
+
+### Variables de entorno (Vercel, proyecto TIENDA)
+- `RESEND_API_KEY` (secreto, empieza `re_…`). Requerido.
+- `ADMIN_API_TOKEN` (token compartido admin↔store). Requerido y con **nombre exacto**: un typo en el nombre provoca `503 "Token de admin no configurado en el servidor"` en todos los `/api/admin/*` (falla antes de llegar a Resend).
+- Remitente default: `pedidos@pitayalab.com.mx` (dominio `pitayalab.com.mx` verificado en Resend); configurable en `site_config.email_config` (`fromName`, `fromEmail`, `adminEmail`, `contactEmail`).
+
+### Forma de errores HTTP (Nitro/H3)
+- Un `createError` se serializa como `{ error: true, message: "..." }`; `error` es un **flag booleano**, el mensaje real está en `message`.
+- Los proxies del admin deben extraer el mensaje de `message` (error HTTP) o de `error` cuando es string (error de negocio `{ error, sent:false }`). Si se usa `sendResult.error` a secas, la UI muestra `true`.
+
+### Migración de carritos abandonados
+- `055_abandoned_carts_contacted_at.sql`: agrega `contacted_at` (la tabla solo tenía `recovered_at`). Aplicada en Supabase.
+- Los estados `converted`/`superseded`/`expired` solo escriben `status` + `updated_at` (sin columnas `*_at` dedicadas).
+
 ## Seguridad de endpoints internos (admin ↔ store)
 
 - Token compartido `ADMIN_API_TOKEN` (secreto; en `.env` local y en Vercel, proyectos tienda y admin). No va en git.
