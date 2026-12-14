@@ -70,10 +70,19 @@ export default defineEventHandler(async (event) => {
       body: JSON.stringify({ to: email, subject, html, preheader }),
     })
     sendResult = await res.json()
-    if (!res.ok || sendResult?.error || sendResult?.sent === false) {
+    // Nitro serializa los errores HTTP como { error: true, message: '...' }
+    // (el `error` es un flag booleano), mientras que un error de negocio del
+    // store llega como { error: 'mensaje', sent: false }. Extraemos el mensaje
+    // real de cualquiera de las dos formas.
+    const errorMessage = (
+      (typeof sendResult?.error === 'string' && sendResult.error) ||
+      sendResult?.message ||
+      null
+    )
+    if (!res.ok || errorMessage || sendResult?.sent === false) {
       throw createError({
         statusCode: res.status || 500,
-        message: sendResult?.error || 'Error enviando el correo',
+        message: errorMessage || 'Error enviando el correo',
       })
     }
   } catch (e: any) {
