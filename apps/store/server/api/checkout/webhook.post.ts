@@ -97,7 +97,7 @@ export default defineEventHandler(async (event) => {
     }
 
     try {
-      await resend.emails.send({
+      const { error: sendError } = await resend.emails.send({
         from: 'PITAYA LAB <pedidos@pitayalab.com.mx>',
         to: order.customer_email,
         subject: `✅ Pedido confirmado - ${order.order_number} | PITAYA LAB`,
@@ -175,7 +175,11 @@ export default defineEventHandler(async (event) => {
           </div>
         `,
       })
-      console.log(`✅ Correo enviado a ${order.customer_email} para orden ${order.order_number}`)
+      if (sendError) {
+        console.error('Error enviando correo (Resend):', sendError)
+      } else {
+        console.log(`✅ Correo enviado a ${order.customer_email} para orden ${order.order_number}`)
+      }
     } catch (e) {
       console.error('Error enviando correo:', e)
     }
@@ -228,7 +232,7 @@ export default defineEventHandler(async (event) => {
     }
 
     try {
-      await resend.emails.send({
+      const { error: sendError } = await resend.emails.send({
         from: 'PITAYA LAB <pedidos@pitayalab.com.mx>',
         to: adminEmail,
         subject: `🛒 Nuevo pedido - ${order.order_number} | PITAYA LAB`,
@@ -301,7 +305,11 @@ export default defineEventHandler(async (event) => {
           </div>
         `,
       })
-      console.log(`✅ Notificación enviada al admin (${adminEmail}) para orden ${order.order_number}`)
+      if (sendError) {
+        console.error('Error enviando notificación al admin (Resend):', sendError)
+      } else {
+        console.log(`✅ Notificación enviada al admin (${adminEmail}) para orden ${order.order_number}`)
+      }
     } catch (e) {
       console.error('Error enviando notificación al admin:', e)
     }
