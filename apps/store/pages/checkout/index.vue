@@ -594,6 +594,23 @@ async function handlePay() {
       },
     })
     if (response?.url) {
+      // 📈 Google Ads - conversión "Inicio de pago" (begin_checkout).
+      // Se dispara justo antes de redirigir a Stripe, solo cuando la sesión de
+      // pago se creó correctamente. Valor = total a pagar en MXN.
+      try {
+        const gtag = window.gtag
+        if (typeof gtag === 'function') {
+          gtag('event', 'conversion', {
+            send_to: 'AW-16871775485/q-ioCLDA2KEaEP25i-0-',
+            value: Math.round(totalToPay.value * 100) / 100,
+            currency: 'MXN',
+            transport_type: 'beacon',
+          })
+        }
+      } catch (e) {
+        console.warn('Google Ads BeginCheckout conversion error:', e)
+      }
+
       window.location.href = response.url
     } else if (response?.error) {
       throw new Error(response.error)
