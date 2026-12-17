@@ -311,9 +311,12 @@ export default defineEventHandler(async (event) => {
       url: session.url,
       sessionId: session.id,
     }
-  } catch (e) {
+  } catch (e: any) {
     console.error('Error creando checkout:', e)
-    if (e.statusCode) throw e
-    throw createError({ statusCode: 500, message: e.message })
+    // Normalizar el error para que el cliente reciba SIEMPRE un JSON con el
+    // mensaje real (Stripe, validaciones, etc.), no un "Server Error" genérico.
+    const status = e?.statusCode || e?.status || 500
+    const message = e?.message || e?.raw?.message || 'Error creando checkout'
+    throw createError({ statusCode: status, message })
   }
 })
