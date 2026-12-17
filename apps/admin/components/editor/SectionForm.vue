@@ -18,8 +18,8 @@
         <!-- Video -->
         <video
           v-if="heroPreviewType === 'video' && section.content.media_url"
-          :src="section.content.media_url"
-          :poster="section.content.poster_url || undefined"
+          :src="resolvePreviewSrc(section.content.media_url)"
+          :poster="resolvePreviewSrc(section.content.poster_url) || undefined"
           autoplay
           muted
           loop
@@ -30,7 +30,7 @@
         <img
           :key="section.content.media_url || section.content.media_url_mobile"
           v-else-if="heroPreviewType === 'image' && (section.content.media_url || section.content.media_url_mobile) && !heroPreviewFailed"
-          :src="section.content.media_url || section.content.media_url_mobile"
+          :src="resolvePreviewSrc(section.content.media_url || section.content.media_url_mobile)"
           alt="Vista previa del hero"
           class="w-full h-full object-cover"
           @error="onPreviewImgError($event)"
@@ -47,7 +47,7 @@
           <img
             v-for="(slide, i) in section.content.slides"
             :key="i"
-            :src="slide.image"
+            :src="resolvePreviewSrc(slide.image)"
             :alt="'Slide ' + (i + 1)"
             class="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
             :class="i === heroPreviewSlide ? 'opacity-100' : 'opacity-0'"
@@ -287,7 +287,7 @@
               class="text-sm text-primary-600 hover:text-primary-700 font-medium"
             >+ Agregar slide</button>
           </div>
-          <p class="text-xs text-gray-400">Cada slide es una imagen de fondo con su enlace al hacer clic. Se reproducen en bucle automáticamente.</p>
+          <p class="text-xs text-gray-400">Cada lámina tiene su propia imagen, titular, subtítulo, botón y enlace. Se reproducen en bucle automáticamente (5 s).</p>
 
           <div v-for="(slide, index) in section.content.slides" :key="index" class="p-3 bg-gray-50 rounded-lg space-y-2">
             <div class="flex items-center justify-between">
@@ -311,12 +311,12 @@
 
             <!-- Preview grande de la slide -->
             <div class="w-full h-32 md:h-40 rounded-lg overflow-hidden bg-gray-100 border border-gray-200 relative">
-              <img v-if="slide.image" :src="slide.image" class="w-full h-full object-cover" @error="onPreviewImgError($event)" />
+              <img v-if="slide.image" :src="resolvePreviewSrc(slide.image)" class="w-full h-full object-cover" @error="onPreviewImgError($event)" />
               <div v-else class="w-full h-full flex items-center justify-center text-gray-300 text-3xl">🖼️</div>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" :data-slide-index="index" @change="onSlideUpload(slide, $event)" />
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" class="hidden" :data-slide-index="index" @change="onSlideUpload(slide, $event)" />
               <button
                 type="button"
                 @click="triggerSlideUpload(slide)"
@@ -332,13 +332,57 @@
                 class="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm"
               />
             </div>
-            <p class="text-xs text-gray-400 -mt-1">Dimensiones recomendadas: <strong>1920×1080 px</strong> (apaisada)</p>
+            <p class="text-xs text-gray-400 -mt-1">Dimensiones recomendadas: <strong>1920×1080 px</strong> (apaisada). El sitio sirve la versión AVIF optimizada y usa el JPG como respaldo.</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" class="hidden" :data-slide-mobile-index="index" @change="onSlideMobileUpload(slide, $event)" />
+              <button
+                type="button"
+                @click="triggerSlideMobileUpload(slide)"
+                class="px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs text-gray-600 hover:bg-gray-100 transition-colors"
+                :disabled="uploadingMobileIndex === index"
+              >
+                {{ uploadingMobileIndex === index ? 'Subiendo...' : '📱 Subir imagen móvil' }}
+              </button>
+              <input
+                v-model="slide.image_mobile"
+                type="url"
+                placeholder="URL imagen móvil 4:5 (https://... o /images/hero-movil-...)"
+                class="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm"
+              />
+            </div>
+            <p class="text-xs text-gray-400 -mt-1">Móvil: se usa en bloque apilado (imagen 4:5 con el producto completo). Recomendado <strong>1080×1350 px</strong>. Si se deja vacía, se recorta la imagen de escritorio.</p>
             <input
-              v-model="slide.link"
+              v-model="slide.alt"
               type="text"
-              placeholder="Link al hacer clic (ej. /catalog, https://amazon.com/...)"
-              class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm font-mono"
+              placeholder="Texto alternativo (alt) descriptivo de la lámina"
+              class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm"
             />
+            <input
+              v-model="slide.title"
+              type="text"
+              placeholder="Titular (ej. Esta Navidad, regala calma)"
+              class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm"
+            />
+            <input
+              v-model="slide.subtitle"
+              type="text"
+              placeholder="Subtítulo (ej. Kit Aromaterapia Lavanda · Palo Santo)"
+              class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm"
+            />
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <input
+                v-model="slide.cta_text"
+                type="text"
+                placeholder="Texto del botón (ej. Ver kit)"
+                class="px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm"
+              />
+              <input
+                v-model="slide.cta_link"
+                type="text"
+                placeholder="Enlace del botón (ej. /product/kit-...)"
+                class="px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm font-mono"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -1434,6 +1478,20 @@ const supabase = useSupabase()
 const collections = ref([])
 const categories = ref([])
 
+// Las imágenes del hero/vista previa se guardan con rutas relativas al STORE
+// (p. ej. /images/hero-1-....jpg). El admin corre en otro origen, así que
+// resolvemos esas rutas a la URL completa del store para que la vista previa
+// pueda cargarlas sin 404.
+const config = useRuntimeConfig()
+const storeOrigin = (config.public.storeUrl || 'https://www.pitayalab.com.mx').replace(/\/+$/, '')
+
+function resolvePreviewSrc(url) {
+  if (!url) return url
+  if (/^https?:\/\//i.test(url)) return url
+  if (url.startsWith('/')) return storeOrigin + url
+  return url
+}
+
 // Catálogo de productos para el bloque "products" (selección manual).
 const catalogProducts = ref([])
 const loadingCatalog = ref(false)
@@ -1708,11 +1766,11 @@ async function loadCategories() {
 
 // Asegura que `section.content` exista como objeto. Algunas secciones pueden venir
 // de la BD con `content` null/undefined (creadas o cargadas antes de popularlo).
-// Sin esta protección, `section.content[field] = url` en `onMediaUpload` lanza:
+// Sin esta protección, `section.value.content[field] = url` en `onMediaUpload` lanza:
 //   "Cannot set properties of undefined (setting 'media_url')"
 function ensureContent() {
-  if (!section.content || typeof section.content !== 'object') {
-    section.content = {}
+  if (!section.value.content || typeof section.value.content !== 'object' || Array.isArray(section.value.content)) {
+    section.value.content = {}
   }
 }
 
@@ -1721,8 +1779,8 @@ function ensureContent() {
 // content viene "plano" desde la BD (no reactivo).
 function ensureSlides() {
   ensureContent()
-  if (!section.content.slides || !Array.isArray(section.content.slides)) {
-    section.content.slides = []
+  if (!section.value.content.slides || !Array.isArray(section.value.content.slides)) {
+    section.value.content.slides = []
   }
 }
 
@@ -1730,14 +1788,23 @@ function ensureSlides() {
 // Reasignamos el array (spread) en lugar de push para forzar la actualización reactiva.
 function addSlide() {
   ensureSlides()
-  section.content.slides = [...section.content.slides, { image: '', link: '' }]
+  section.value.content.slides = [...section.value.content.slides, {
+    image: '',
+    image_mobile: '',
+    alt: '',
+    title: '',
+    subtitle: '',
+    cta_text: '',
+    cta_link: '',
+    link: '',
+  }]
 }
 
 // Cuando el tipo de fondo cambia a carrusel, inicializa el array de slides
-// Uso `?.` para tolerar que `section.content` pueda ser undefined en secciones
+// Uso `?.` para tolerar que `section.value.content` pueda ser undefined en secciones
 // antiguas o recién creadas (evita TypeError al montar el componente).
 watch(
-  () => section.content?.media_type,
+  () => section.value.content?.media_type,
   (val) => {
     if (val === 'carousel') ensureSlides()
   },
@@ -1899,13 +1966,13 @@ async function onMediaUpload(field, event) {
     if (url) {
       // Reasignar `content` con un objeto nuevo para forzar la reactividad de
       // Vue en TODOS los campos (v-model, preview). Mutar una propiedad anidada
-      // (`section.content[field] = url`) no siempre dispara la vista cuando el
+      // (`section.value.content[field] = url`) no siempre dispara la vista cuando el
       // objeto content viene "plano" de la BD o de una sección recién creada.
-      section.content = { ...section.content, [field]: url }
+      section.value.content = { ...section.value.content, [field]: url }
       // Si se subió una imagen como fondo del hero (media_url), cambiar el
       // tipo de fondo a 'image' para que la tienda la muestre correctamente.
       if (field === 'media_url' && file.type && file.type.startsWith('image/')) {
-        section.content = { ...section.content, media_type: 'image' }
+        section.value.content = { ...section.value.content, media_type: 'image' }
       }
       // AUTO-GUARD: persistir de inmediato cualquier media subida, para que la
       // tienda y la vista previa reflejen el cambio aunque el usuario no pulse
@@ -1956,7 +2023,7 @@ async function onImageListUpload(array, index, field, event) {
   ensureContent()
   const file = event.target.files?.[0]
   if (!file) return
-  uploadingList.value = `${array === section.content.images ? 'gallery' : 'list'}-${index}`
+  uploadingList.value = `${array === section.value.content.images ? 'gallery' : 'list'}-${index}`
   try {
     const url = await uploadToStorage(file)
     if (url && array[index]) {
@@ -1977,14 +2044,15 @@ async function onImageListUpload(array, index, field, event) {
 // Reordenar cualquier array de items (slides, galería, valores...)
 // Reasigna el array en `section.content` para forzar la reactividad de Vue.
 function moveItem(array, index, delta) {
+  if (!Array.isArray(array)) return
   const target = index + delta
   if (target < 0 || target >= array.length) return
   const [removed] = array.splice(index, 1)
   array.splice(target, 0, removed)
   // Buscar la clave de contenido que referencia este array y reasignarla
-  for (const key of Object.keys(section.content)) {
-    if (section.content[key] === array) {
-      section.content[key] = [...array]
+  for (const key of Object.keys(section.value.content)) {
+    if (section.value.content[key] === array) {
+      section.value.content[key] = [...array]
       break
     }
   }
@@ -1992,6 +2060,7 @@ function moveItem(array, index, delta) {
 
 // ---------- Upload del carrusel ----------
 const uploadingIndex = ref(-1)
+const uploadingMobileIndex = ref(-1)
 
 // ---------- Carrusel Multimedia ----------
 const previewSlide = ref(0)
@@ -2006,16 +2075,17 @@ const mcObjectFit = computed(() =>
 
 function triggerSlideUpload(slide) {
   // El input con data-slide-index coincide con el índice de la slide
-  const idx = section.content.slides.indexOf(slide)
+  ensureSlides()
+  const idx = (section.value.content.slides || []).indexOf(slide)
   const input = document.querySelector(`input[data-slide-index="${idx}"]`)
   if (input) input.click()
 }
 
 async function onSlideUpload(slide, event) {
-  ensureContent()
+  ensureSlides()
   const file = event.target.files?.[0]
   if (!file) return
-  const idx = section.content.slides.indexOf(slide)
+  const idx = section.value.content.slides.indexOf(slide)
   uploadingIndex.value = idx
   try {
     const url = await uploadToStorage(file)
@@ -2034,9 +2104,40 @@ async function onSlideUpload(slide, event) {
   }
 }
 
+function triggerSlideMobileUpload(slide) {
+  ensureSlides()
+  const idx = (section.value.content.slides || []).indexOf(slide)
+  const input = document.querySelector(`input[data-slide-mobile-index="${idx}"]`)
+  if (input) input.click()
+}
+
+async function onSlideMobileUpload(slide, event) {
+  ensureSlides()
+  const file = event.target.files?.[0]
+  if (!file) return
+  const idx = section.value.content.slides.indexOf(slide)
+  uploadingMobileIndex.value = idx
+  try {
+    const url = await uploadToStorage(file)
+    if (url) {
+      slide.image_mobile = url
+      await autoSaveSection('imagen móvil de carrusel')
+    } else {
+      alert('No se pudo subir la imagen')
+    }
+  } catch (e) {
+    console.error('Error subiendo imagen móvil:', e)
+    alert('Error al subir la imagen: ' + e.message)
+  } finally {
+    uploadingMobileIndex.value = -1
+    event.target.value = ''
+  }
+}
+
 // Reordenar slides dentro del carrusel (delega en el helper genérico moveItem)
 function moveSlide(index, delta) {
-  moveItem(section.content.slides, index, delta)
+  ensureSlides()
+  moveItem(section.value.content.slides || [], index, delta)
 }
 
 // ---------- Carrusel Multimedia (imagen/video por slide) ----------

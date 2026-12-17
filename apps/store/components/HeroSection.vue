@@ -1,117 +1,305 @@
 <template>
-  
-  
   <section
-    class="relative min-h-[85vh] flex items-center overflow-hidden"
-    :class="bgClasses"
+    class="relative overflow-hidden"
+    @mouseenter="pauseCarousel"
+    @mouseleave="resumeCarousel"
+    @focusin="pauseCarousel"
+    @focusout="resumeCarousel"
   >
-    <!-- Capa de media de fondo (video / imagen / carrusel) -->
-    <div v-if="hasBackgroundMedia" class="absolute inset-0 w-full h-full">
-      <!-- Video de fondo (si está configurado) -->
-      <video
-        v-if="resolvedMediaType === 'video'"
-        autoplay
-        muted
-        loop
-        playsinline
-        :poster="poster"
-        class="w-full h-full object-cover"
+    <!-- ============================================================
+         CARRUSEL — ESCRITORIO (md+): full-bleed con velo marfil y texto café
+         ============================================================ -->
+    <div v-if="isCarousel" class="hidden md:block relative min-h-[85vh] overflow-hidden">
+      <div
+        v-for="(slide, i) in carouselSlides"
+        :key="'d' + i"
+        class="absolute inset-0 transition-opacity duration-1000"
+        :class="i === currentSlide ? 'opacity-100' : 'opacity-0 pointer-events-none'"
+        :aria-hidden="i === currentSlide ? 'false' : 'true'"
       >
-        <source :src="mediaUrl" type="video/mp4" />
-      </video>
-      <!-- Imagen de fondo (si está configurada) -->
-      <!-- Usa <picture> para servir la imagen móvil en pantallas pequeñas y la
-           de escritorio en pantallas grandes (>=1024px). Si no hay imagen móvil,
-           se usa la de escritorio en todos los tamaños. -->
-      <picture v-else-if="(mediaUrl || mediaUrlMobile) && resolvedMediaType === 'image'" class="w-full h-full block">
-        <source
-          v-if="mediaUrlMobile"
-          media="(min-width: 1024px)"
-          :srcset="optimizedDesktop"
-        />
-        <img
-          :src="optimizedMobile || optimizedDesktop"
-          :alt="title"
-          class="w-full h-full object-cover"
-          fetchpriority="high"
-          decoding="async"
-        />
-      </picture>
-      <!-- Carrusel de fondo -->
-      <template v-else-if="resolvedMediaType === 'carousel' && slides.length">
+        <!-- Imagen ancha de fondo (AVIF srcset + fallback JPG) -->
+        <picture class="absolute inset-0 block">
+          <source
+            v-if="avifSrcset(slide.image, DESKTOP_AVIF_WIDTHS)"
+            type="image/avif"
+            :srcset="avifSrcset(slide.image, DESKTOP_AVIF_WIDTHS)"
+            sizes="100vw"
+          />
+          <img
+            :src="slide.image"
+            :alt="slide.alt || slide.title || 'Lámina ' + (i + 1)"
+            :fetchpriority="i === 0 ? 'high' : undefined"
+            :loading="i === 0 ? 'eager' : 'lazy'"
+            decoding="async"
+            class="w-full h-full object-cover object-center"
+          />
+        </picture>
+
+        <!-- Velo marfil degradado desde la izquierda (contraste del texto) -->
         <div
-          v-for="(slide, i) in slides"
-          :key="i"
-          class="absolute inset-0 transition-opacity duration-1000"
-          :class="i === currentSlide ? 'opacity-100' : 'opacity-0'"
+          class="absolute inset-0 bg-gradient-to-r from-[#FAF8F5]/95 via-[#FAF8F5]/70 to-transparent"
+          aria-hidden="true"
+        ></div>
+
+        <!-- Texto de la lámina, alineado a la izquierda -->
+        <div class="absolute inset-0 flex items-center">
+          <div class="relative max-w-7xl mx-auto px-6 lg:px-8 w-full">
+            <div class="max-w-2xl text-left">
+              <span
+                v-if="slide.title || slide.subtitle"
+                class="block w-12 h-[3px] bg-[#C9A227] mb-5"
+                aria-hidden="true"
+              ></span>
+              <h1
+                v-if="slide.title"
+                class="font-serif font-bold text-[#2F221B] text-4xl md:text-6xl leading-tight mb-5"
+              >
+                {{ slide.title }}
+              </h1>
+              <p
+                v-if="slide.subtitle"
+                class="font-sans text-lg md:text-xl text-[#2F221B]/80 leading-relaxed mb-8 max-w-xl"
+              >
+                {{ slide.subtitle }}
+              </p>
+
+              <NuxtLink
+                v-if="slide.cta_text && isInternal(slide.cta_link)"
+                :to="slide.cta_link"
+                class="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-[#2F221B] text-[#FAF8F5] font-sans text-base font-semibold transition-all hover:bg-[#C9A227] hover:text-[#2F221B] hover:shadow-xl"
+              >
+                {{ slide.cta_text }}
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+                </svg>
+              </NuxtLink>
+              <a
+                v-else-if="slide.cta_text && isExternal(slide.cta_link)"
+                :href="slide.cta_link"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-[#2F221B] text-[#FAF8F5] font-sans text-base font-semibold transition-all hover:bg-[#C9A227] hover:text-[#2F221B] hover:shadow-xl"
+              >
+                {{ slide.cta_text }}
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+                </svg>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Degradado inferior sutil para legibilidad de los indicadores -->
+      <div
+        v-if="carouselSlides.length > 1"
+        class="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/25 to-transparent"
+        aria-hidden="true"
+      ></div>
+
+      <!-- Flechas (escritorio) -->
+      <template v-if="carouselSlides.length > 1">
+        <button
+          type="button"
+          @click="prevSlide"
+          class="absolute left-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/70 hover:bg-white text-[#2F221B] border border-black/10 shadow-md items-center justify-center backdrop-blur-sm transition-colors hidden md:flex"
+          aria-label="Lámina anterior"
         >
-          <a
-            v-if="slide.link"
-            :href="slide.link"
-            :target="isExternal(slide.link) ? '_blank' : undefined"
-            :rel="isExternal(slide.link) ? 'noopener noreferrer' : undefined"
-            class="block w-full h-full"
-          >
-            <img :src="slide.image" :alt="title" class="w-full h-full object-cover" />
-          </a>
-          <img v-else :src="slide.image" :alt="title" class="w-full h-full object-cover" />
-        </div>
-        <!-- Indicadores del carrusel -->
-        <div v-if="slides.length > 1" class="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2 z-10">
-          <button
-            v-for="(slide, i) in slides"
-            :key="'dot' + i"
-            @click="currentSlide = i"
-            class="w-2.5 h-2.5 rounded-full transition-all"
-            :class="i === currentSlide ? 'bg-white w-6' : 'bg-white/50 hover:bg-white/80'"
-            :aria-label="'Ir al slide ' + (i + 1)"
-          ></button>
-        </div>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+          </svg>
+        </button>
+        <button
+          type="button"
+          @click="nextSlide"
+          class="absolute right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/70 hover:bg-white text-[#2F221B] border border-black/10 shadow-md items-center justify-center backdrop-blur-sm transition-colors hidden md:flex"
+          aria-label="Lámina siguiente"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+          </svg>
+        </button>
       </template>
-      <!-- Overlay / gradiente de legibilidad (configurable) -->
-      <div v-if="overlay_enabled" class="absolute inset-0" :class="overlayClass"></div>
+
+      <!-- Indicadores (puntos) -->
+      <div
+        v-if="carouselSlides.length > 1"
+        class="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2.5 z-20"
+      >
+        <button
+          v-for="(s, i) in carouselSlides"
+          :key="'dot' + i"
+          type="button"
+          @click="goToSlide(i)"
+          class="h-2 rounded-full transition-all"
+          :class="i === currentSlide ? 'w-7 bg-[#C9A227]' : 'w-2 bg-[#2F221B]/30 hover:bg-[#2F221B]/55'"
+          :aria-label="'Ir a la lámina ' + (i + 1)"
+        ></button>
+      </div>
     </div>
 
-    <!-- Contenido -->
-    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 w-full" :class="contentAlignmentClass">
-      <div :class="contentMaxWidthClass">
-        <div
-          v-if="badge"
-          :class="['inline-flex items-center rounded-full text-sm font-medium mb-6', badgeClass]"
-        >
-          <span v-if="show_badge_dot" class="w-2 h-2 bg-amber-400 rounded-full animate-pulse"></span>
-          {{ badge }}
-        </div>
-
-        <h1 :class="titleClass">
-          {{ title }}
-        </h1>
-
-        <p :class="subtitleClass">
-          {{ subtitle }}
-        </p>
-
-        <div class="flex flex-wrap gap-4" :class="ctaAlignClass">
-          <NuxtLink
-            v-if="cta_text"
-            :to="cta_link"
-            :class="primaryCtaClass"
+    <!-- ============================================================
+         CARRUSEL — MÓVIL (< md): bloque apilado (texto marfil + imagen 4:5)
+         ============================================================ -->
+    <div
+      v-if="isCarousel"
+      class="md:hidden relative bg-[#FAF8F5] overflow-hidden"
+      @touchstart.passive="onTouchStart"
+      @touchend.passive="onTouchEnd"
+    >
+      <div
+        v-for="(slide, i) in carouselSlides"
+        :key="'m' + i"
+        class="transition-opacity duration-700"
+        :class="i === currentSlide ? 'opacity-100' : 'opacity-0 absolute inset-0 pointer-events-none'"
+        :aria-hidden="i === currentSlide ? 'false' : 'true'"
+      >
+        <!-- Texto sobre marfil -->
+        <div class="px-5 pt-10 pb-6 sm:px-8 text-left">
+          <span
+            v-if="slide.title || slide.subtitle"
+            class="block w-10 h-[3px] bg-[#C9A227] mb-4"
+            aria-hidden="true"
+          ></span>
+          <h1
+            v-if="slide.title"
+            class="font-serif font-bold text-[#2F221B] text-3xl leading-tight mb-3"
           >
-            {{ cta_text }}
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            {{ slide.title }}
+          </h1>
+          <p
+            v-if="slide.subtitle"
+            class="font-sans text-base text-[#2F221B]/75 leading-relaxed mb-5"
+          >
+            {{ slide.subtitle }}
+          </p>
+
+          <NuxtLink
+            v-if="slide.cta_text && isInternal(slide.cta_link)"
+            :to="slide.cta_link"
+            class="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#2F221B] text-[#FAF8F5] font-sans text-sm font-semibold transition-colors active:bg-[#C9A227] active:text-[#2F221B]"
+          >
+            {{ slide.cta_text }}
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
             </svg>
           </NuxtLink>
-
           <a
-            v-if="cta_secondary_text"
-            :href="cta_secondary_link"
-            :target="isExternal(cta_secondary_link) ? '_blank' : undefined"
-            :rel="isExternal(cta_secondary_link) ? 'noopener noreferrer' : undefined"
-            :class="secondaryCtaClass"
+            v-else-if="slide.cta_text && isExternal(slide.cta_link)"
+            :href="slide.cta_link"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#2F221B] text-[#FAF8F5] font-sans text-sm font-semibold transition-colors active:bg-[#C9A227] active:text-[#2F221B]"
           >
-            {{ cta_secondary_text }}
+            {{ slide.cta_text }}
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+            </svg>
           </a>
+        </div>
+
+        <!-- Imagen móvil 4:5 (producto completo, gatillos y etiquetas visibles) -->
+        <div class="relative w-full aspect-[4/5] bg-earth-100">
+          <picture class="absolute inset-0 block">
+            <source
+              v-if="avifSrcset(mobileImage(slide), MOBILE_AVIF_WIDTHS)"
+              type="image/avif"
+              :srcset="avifSrcset(mobileImage(slide), MOBILE_AVIF_WIDTHS)"
+              sizes="100vw"
+            />
+            <img
+              :src="mobileImage(slide)"
+              :alt="slide.alt || slide.title || 'Lámina ' + (i + 1)"
+              :fetchpriority="i === 0 ? 'high' : undefined"
+              :loading="i === 0 ? 'eager' : 'lazy'"
+              decoding="async"
+              class="w-full h-full object-cover object-center"
+            />
+          </picture>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         MEDIA NO CARRUSEL (video / imagen / color)
+         ============================================================ -->
+    <div v-else class="relative min-h-[85vh] flex items-center overflow-hidden" :class="bgClasses">
+      <div v-if="hasBackgroundMedia" class="absolute inset-0 w-full h-full">
+        <!-- Video de fondo -->
+        <video
+          v-if="resolvedMediaType === 'video'"
+          autoplay
+          muted
+          loop
+          playsinline
+          :poster="poster"
+          class="w-full h-full object-cover"
+        >
+          <source :src="mediaUrl" type="video/mp4" />
+        </video>
+        <!-- Imagen de fondo -->
+        <picture
+          v-else-if="(mediaUrl || mediaUrlMobile) && resolvedMediaType === 'image'"
+          class="w-full h-full block"
+        >
+          <source
+            v-if="mediaUrlMobile"
+            media="(min-width: 1024px)"
+            :srcset="optimizedDesktop"
+          />
+          <img
+            :src="optimizedMobile || optimizedDesktop"
+            :alt="title"
+            class="w-full h-full object-cover"
+            fetchpriority="high"
+            decoding="async"
+          />
+        </picture>
+        <!-- Overlay / gradiente de legibilidad -->
+        <div v-if="overlay_enabled" class="absolute inset-0" :class="overlayClass"></div>
+      </div>
+
+      <!-- Contenido compartido (título/subtítulo/CTA) -->
+      <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 w-full" :class="contentAlignmentClass">
+        <div :class="contentMaxWidthClass">
+          <div
+            v-if="badge"
+            :class="['inline-flex items-center rounded-full text-sm font-medium mb-6', badgeClass]"
+          >
+            <span v-if="show_badge_dot" class="w-2 h-2 bg-amber-400 rounded-full animate-pulse"></span>
+            {{ badge }}
+          </div>
+
+          <h1 :class="titleClass">
+            {{ title }}
+          </h1>
+
+          <p :class="subtitleClass">
+            {{ subtitle }}
+          </p>
+
+          <div class="flex flex-wrap gap-4" :class="ctaAlignClass">
+            <NuxtLink
+              v-if="cta_text"
+              :to="cta_link"
+              :class="primaryCtaClass"
+            >
+              {{ cta_text }}
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+              </svg>
+            </NuxtLink>
+
+            <a
+              v-if="cta_secondary_text"
+              :href="cta_secondary_link"
+              :target="isExternal(cta_secondary_link) ? '_blank' : undefined"
+              :rel="isExternal(cta_secondary_link) ? 'noopener noreferrer' : undefined"
+              :class="secondaryCtaClass"
+            >
+              {{ cta_secondary_text }}
+            </a>
+          </div>
         </div>
       </div>
     </div>
@@ -156,9 +344,27 @@ const props = defineProps({
   show_badge_dot: { type: Boolean, default: true },
 })
 
+// ============================================================
+// Estado del carrusel
+// ============================================================
 const currentSlide = ref(0)
+const paused = ref(false)
+const prefersReducedMotion = ref(false)
+let carouselTimer = null
 
-// Clases condicionales derivadas
+// Láminas válidas (deben tener al menos una imagen). Se tolera que las slides
+// antiguas solo tengan `link`; se usa `cta_link || link` en el render.
+const carouselSlides = computed(() =>
+  (props.slides || []).filter((s) => s && (s.image || s.image_mobile || s.link))
+)
+
+const isCarousel = computed(() =>
+  resolvedMediaType.value === 'carousel' && carouselSlides.value.length > 0
+)
+
+// ============================================================
+// Clases condicionales (modos no carrusel)
+// ============================================================
 const hasBackgroundMedia = computed(() => {
   if (props.media_type === 'none') return false
   if (props.media_type === 'carousel') return Array.isArray(props.slides) && props.slides.length > 0
@@ -183,48 +389,9 @@ const subtitleClass = computed(() => `leading-relaxed mb-10 max-w-2xl drop-shado
 const primaryCtaClass = computed(() => `inline-flex items-center gap-2 px-8 py-4 rounded-full text-base font-semibold transition-all hover:shadow-xl ${props.primary_cta_style}`)
 const secondaryCtaClass = computed(() => `inline-flex items-center gap-2 px-8 py-4 rounded-full text-base font-semibold transition-all ${props.secondary_cta_style}`)
 
-// Autoplay del carrusel
-let carouselTimer = null
-function startCarousel() {
-  stopCarousel()
-  if (props.slides.length > 1) {
-    carouselTimer = setInterval(() => {
-      currentSlide.value = (currentSlide.value + 1) % props.slides.length
-    }, 5000)
-  }
-}
-function stopCarousel() {
-  if (carouselTimer) {
-    clearInterval(carouselTimer)
-    carouselTimer = null
-  }
-}
-
-watch(
-  () => props.slides,
-  (val) => {
-    if (val && val.length) {
-      currentSlide.value = 0
-      startCarousel()
-    } else {
-      stopCarousel()
-    }
-  },
-  { immediate: true }
-)
-
-onBeforeUnmount(stopCarousel)
-
-function isExternal(link) {
-  return /^https?:\/\//i.test(link || '')
-}
-
-// Determina el tipo de media real ('none' | 'image' | 'video' | 'carousel').
-// Prioriza la extensión REAL del archivo en `media_url`, porque es la fuente de
-// verdad del archivo guardado. Esto evita que el hero quede roto por
-// inconsistencias entre media_type y la URL real (p. ej. media_type='image'
-// pero media_url apunta a un .mp4, o al revés). 'none' / 'carousel' se
-// respetan siempre (no dependen de media_url).
+// ============================================================
+// Resolución del tipo de media real
+// ============================================================
 const resolvedMediaType = computed(() => {
   if (props.media_type === 'none') return 'none'
   if (props.media_type === 'carousel') return 'carousel'
@@ -237,8 +404,6 @@ const mediaUrl = computed(() => props.media_url || '')
 const mediaUrlMobile = computed(() => props.media_url_mobile || '')
 const poster = computed(() => props.poster || '')
 
-// Imágenes optimizadas (redimensionadas por Supabase) para carga rápida.
-// El hero es la primera imagen visible, así que priorizamos su carga.
 const optimizedDesktop = computed(() =>
   useOptimizedImage(props.media_url, { width: 1920, quality: 80 })
 )
@@ -250,5 +415,134 @@ function inferType(url) {
   const ext = (url || '').split('?')[0].split('.').pop()?.toLowerCase()
   return ['mp4', 'webm', 'mov'].includes(ext) ? 'video' : 'image'
 }
-</script>
 
+// ============================================================
+// Helpers de enlaces e imágenes
+// ============================================================
+function isExternal(link) {
+  return /^https?:\/\//i.test(link || '')
+}
+function isInternal(link) {
+  return Boolean(link) && !isExternal(link)
+}
+
+// Variantes AVIF generadas junto al JPG original con sufijo -{ancho}.avif.
+const DESKTOP_AVIF_WIDTHS = [800, 1600, 1920]
+const MOBILE_AVIF_WIDTHS = [400, 800, 1080]
+function avifSrcset(image, widths = DESKTOP_AVIF_WIDTHS) {
+  if (!image || !/^\/images\/.+\.(jpe?g|png)$/i.test(image)) return ''
+  const base = image.replace(/\.(jpe?g|png)$/i, '')
+  return widths.map((w) => `${base}-${w}.avif ${w}w`).join(', ')
+}
+
+// Imagen usada en el bloque móvil: la vertical 4:5 si existe, si no la ancha.
+function mobileImage(slide) {
+  return slide.image_mobile || slide.image || ''
+}
+
+// ============================================================
+// Navegación del carrusel
+// ============================================================
+function goToSlide(i) {
+  const n = carouselSlides.value.length
+  if (!n) return
+  currentSlide.value = (i + n) % n
+  startCarousel()
+}
+function nextSlide() {
+  goToSlide(currentSlide.value + 1)
+}
+function prevSlide() {
+  goToSlide(currentSlide.value - 1)
+}
+
+function startCarousel() {
+  stopCarousel()
+  if (carouselSlides.value.length > 1 && !prefersReducedMotion.value) {
+    carouselTimer = setInterval(() => {
+      if (!paused.value) nextSlide()
+    }, 5000)
+  }
+}
+function stopCarousel() {
+  if (carouselTimer) {
+    clearInterval(carouselTimer)
+    carouselTimer = null
+  }
+}
+function pauseCarousel() {
+  paused.value = true
+}
+function resumeCarousel() {
+  paused.value = false
+}
+
+// Swipe táctil en móvil
+let touchStartX = 0
+let touchStartY = 0
+function onTouchStart(e) {
+  const t = e.changedTouches?.[0]
+  if (!t) return
+  touchStartX = t.clientX
+  touchStartY = t.clientY
+}
+function onTouchEnd(e) {
+  const t = e.changedTouches?.[0]
+  if (!t) return
+  const dx = t.clientX - touchStartX
+  const dy = t.clientY - touchStartY
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    if (dx < 0) nextSlide()
+    else prevSlide()
+  }
+}
+
+// ============================================================
+// Ciclo de vida del carrusel
+// ============================================================
+watch(
+  carouselSlides,
+  (val) => {
+    if (val && val.length) {
+      if (currentSlide.value >= val.length) currentSlide.value = 0
+      startCarousel()
+    } else {
+      stopCarousel()
+    }
+  },
+  { immediate: true }
+)
+
+watch(prefersReducedMotion, (reduced) => {
+  if (reduced) stopCarousel()
+  else startCarousel()
+})
+
+let reducedMotionQuery = null
+let reducedMotionHandler = null
+onMounted(() => {
+  if (typeof window !== 'undefined' && window.matchMedia) {
+    reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    prefersReducedMotion.value = reducedMotionQuery.matches
+    reducedMotionHandler = (e) => {
+      prefersReducedMotion.value = e.matches
+    }
+    if (reducedMotionQuery.addEventListener) {
+      reducedMotionQuery.addEventListener('change', reducedMotionHandler)
+    } else if (reducedMotionQuery.addListener) {
+      reducedMotionQuery.addListener(reducedMotionHandler)
+    }
+  }
+})
+
+onBeforeUnmount(() => {
+  stopCarousel()
+  if (reducedMotionQuery && reducedMotionHandler) {
+    if (reducedMotionQuery.removeEventListener) {
+      reducedMotionQuery.removeEventListener('change', reducedMotionHandler)
+    } else if (reducedMotionQuery.removeListener) {
+      reducedMotionQuery.removeListener(reducedMotionHandler)
+    }
+  }
+})
+</script>
