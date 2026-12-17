@@ -143,9 +143,31 @@
 
       <!-- Combinaciones generadas -->
       <div v-if="combos.length > 0" class="border border-gray-100 rounded-xl overflow-hidden">
-        <div class="px-4 py-3 bg-gray-50 border-b border-gray-100">
-          <h3 class="text-sm font-semibold text-gray-800">Combinaciones ({{ combos.length }})</h3>
-          <p class="text-xs text-gray-400 mt-0.5">Cada combinación tendrá su propio precio, stock, SKU y GTIN en la tienda.</p>
+        <div class="px-4 py-3 bg-gray-50 border-b border-gray-100 flex items-end justify-between gap-3 flex-wrap">
+          <div>
+            <h3 class="text-sm font-semibold text-gray-800">Combinaciones ({{ combos.length }})</h3>
+            <p class="text-xs text-gray-400 mt-0.5">Cada combinación tendrá su propio precio, precio tachado, stock, SKU y GTIN en la tienda.</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="flex items-center gap-1">
+              <span class="text-xs font-medium text-gray-500">−</span>
+              <input
+                v-model="discountPercent"
+                type="number"
+                min="1"
+                max="99"
+                step="1"
+                placeholder="10"
+                class="w-14 px-2 py-1.5 rounded-md border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm"
+              />
+              <span class="text-xs font-medium text-gray-500">% a todo</span>
+            </div>
+            <button
+              type="button"
+              @click="applyBulkDiscount"
+              class="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-xs font-medium hover:bg-primary-700 whitespace-nowrap"
+            >Aplicar descuento</button>
+          </div>
         </div>
         <div class="divide-y divide-gray-100">
           <div v-for="combo in combos" :key="combo.label" class="px-4 py-3 flex items-center gap-3">
@@ -187,6 +209,16 @@
                 inputmode="numeric"
                 placeholder="GTIN"
                 class="w-28 px-2 py-1.5 rounded-md border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm font-mono"
+              />
+              <input
+                :value="comboMeta[combo.label]?.compareAtPrice ?? ''"
+                @input="setComboField(combo.label, 'compareAtPrice', $event.target.value)"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Tachado"
+                title="Precio tachado (original). Vacío = hereda el precio tachado general del producto."
+                class="w-24 px-2 py-1.5 rounded-md border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm"
               />
               <input
                 :value="comboMeta[combo.label]?.price ?? ''"
@@ -335,6 +367,9 @@ function setComboField(label, field, value) {
 // ===== Selector de imagen por combinación (desde la galería del producto) =====
 const imagePickerFor = ref(null)
 
+// % de descuento masivo que aplica el botón de la cabecera de combinaciones.
+const discountPercent = ref('10')
+
 function openImagePicker(label) {
   imagePickerFor.value = label
 }
@@ -349,6 +384,29 @@ function pickImage(url) {
 function clearComboImage(label) {
   setComboField(label, 'imageUrl', null)
   imagePickerFor.value = null
+}
+
+// Aplica un descuento porcentual a TODAS las combinaciones: el precio actual
+// pasa a ser el "tachado" y el precio rebajado se calcula con el % indicado.
+function applyBulkDiscount() {
+  const pct = parseFloat(discountPercent.value)
+  if (!Number.isFinite(pct) || pct <= 0 || pct >= 100) {
+    alert('Escribe un porcentaje válido entre 1 y 99.')
+    return
+  }
+  const factor = 1 - pct / 100
+  const next = { ...comboMeta.value }
+  for (const combo of combos.value) {
+    const meta = next[combo.label] || {}
+    const price = parseFloat(meta.price)
+    if (!Number.isFinite(price) || price <= 0) continue
+    next[combo.label] = {
+      ...meta,
+      compareAtPrice: price,
+      price: Math.round(price * factor * 100) / 100,
+    }
+  }
+  comboMeta.value = next
 }
 
 function addDimension() {
@@ -473,6 +531,7 @@ function buildPayload() {
     combinations: list.map(c => {
       const meta = comboMeta.value[c.label] || {}
       const price = (meta.price === '' || meta.price == null) ? null : parseFloat(meta.price)
+      const compareAtPrice = (meta.compareAtPrice === '' || meta.compareAtPrice == null) ? null : parseFloat(meta.compareAtPrice)
       const stock = (meta.stock === '' || meta.stock == null) ? 0 : (parseInt(meta.stock) || 0)
       const gtin = String(meta.gtin ?? '').trim()
       const sku = String(meta.sku ?? '').trim() || c.sku
@@ -484,6 +543,7 @@ function buildPayload() {
         label: c.label,
         sku,
         price,
+        compareAtPrice,
         stock,
         gtin: gtin || null,
         imageUrl: meta.imageUrl || null,

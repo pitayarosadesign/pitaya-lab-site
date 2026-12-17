@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
 
     let query = supabase
       .from('products')
-      .select('*, product_categories(name, slug, prep_days_min, prep_days_max), product_images(url, alt_text, sort_order, is_primary), product_variants(id, name, sku, image_url, fragrance_profile_id, price, stock, is_active, fragrance_profiles(id, name, emoji, subtitle, slug, image_url, experience, notes, description))')
+      .select('*, product_categories(name, slug, prep_days_min, prep_days_max), product_images(url, alt_text, sort_order, is_primary), product_variants(id, name, sku, image_url, fragrance_profile_id, price, compare_at_price, stock, is_active, fragrance_profiles(id, name, emoji, subtitle, slug, image_url, experience, notes, description))')
       .eq('is_active', true)
 
     // Sin canal explícito, la tienda pública muestra solo menudeo (directa).
@@ -93,12 +93,19 @@ export default defineEventHandler(async (event) => {
       // Fragancias disponibles del producto (desde sus variantes vinculadas a perfiles aromáticos)
       const variants = p.product_variants || []
 
-      // Rango de precios entre variantes activas (para mostrar "Desde $mín")
+      // Precios resueltos (descuento % aplicado al leer, sin tocar base).
+      const productResolved = resolvePrice(p.price, p.compare_at_price, p.discount_percent)
+
+      // Rango de precios entre variantes activas (para mostrar "Desde $mín"),
+      // calculado sobre los precios YA descontados.
       const pricedVariants = variants
-        .filter(v => v.is_active !== false && v.price != null)
-        .map(v => Number(v.price))
-        .filter(n => Number.isFinite(n) && n >= 0)
-      const priceFrom = pricedVariants.length ? Math.min(...pricedVariants) : (Number(p.price) || 0)
+        .filter(v => v.is_active !== false && (v.price != null || p.price != null))
+        .map(v => {
+          const base = v.price != null ? v.price : p.price
+          return resolvePrice(base, v.compare_at_price, p.discount_percent).price
+        })
+        .filter(n => n != null && Number.isFinite(n) && n >= 0)
+      const priceFrom = pricedVariants.length ? Math.min(...pricedVariants) : (productResolved.price || 0)
       const hasPriceRange = new Set(pricedVariants).size > 1
 
       const fragrances = variants
@@ -133,10 +140,10 @@ export default defineEventHandler(async (event) => {
         subtitle: p.subtitle,
         description: p.description,
         longDescription: p.long_description,
-        price: p.price,
+        price: productResolved.price,
         priceFrom,
         hasPriceRange,
-        compareAtPrice: p.compare_at_price,
+        compareAtPrice: productResolved.compareAtPrice,
         isSeasonal: p.is_seasonal,
         category: p.product_categories?.name || '',
         categorySlug: p.product_categories?.slug || '',
@@ -149,14 +156,19 @@ export default defineEventHandler(async (event) => {
         fragrances,
         variantImageByFragrance,
         isKit: kitStockMap.has(p.id),
-        variants: variants.map(v => ({
-          id: v.id,
-          name: v.name,
-          sku: v.sku || null,
-          price: v.price,
-          stock: v.stock,
-          isActive: v.is_active !== false,
-        })),
+        variants: variants.map(v => {
+          const base = v.price != null ? v.price : p.price
+          const vp = resolvePrice(base, v.compare_at_price, p.discount_percent)
+          return {
+            id: v.id,
+            name: v.name,
+            sku: v.sku || null,
+            price: vp.price,
+            compareAtPrice: vp.compareAtPrice,
+            stock: v.stock,
+            isActive: v.is_active !== false,
+          }
+        }),
         stock: kitStockMap.has(p.id) ? kitStockMap.get(p.id).stock : p.stock,
         isFeatured: p.is_featured,
         badge: p.badge || null,

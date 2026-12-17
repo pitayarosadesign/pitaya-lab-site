@@ -33,6 +33,9 @@ export default defineEventHandler(async (event) => {
     const primaryImage = images.find(img => img.is_primary) || images[0]
     const variants = product.product_variants || []
 
+    // Precio resuelto del producto (descuento % aplicado al leer, sin tocar base).
+    const productResolved = resolvePrice(product.price, product.compare_at_price, product.discount_percent)
+
     // Stock de kit virtual (calculado desde sus componentes).
     const kitStock = (await getKitStockMap(supabase, [product.id])).get(product.id)
     const isKit = !!kitStock
@@ -62,8 +65,8 @@ export default defineEventHandler(async (event) => {
         subtitle: product.subtitle,
         description: product.description,
         longDescription: product.long_description,
-        price: product.price,
-        compareAtPrice: product.compare_at_price,
+        price: productResolved.price,
+        compareAtPrice: productResolved.compareAtPrice,
         category: product.product_categories?.name || '',
         categorySlug: product.product_categories?.slug || '',
         image: primaryImage?.url || null,
@@ -75,6 +78,10 @@ export default defineEventHandler(async (event) => {
         })),
         variants: variants.map(v => {
           const fp = v.fragrance_profiles
+          // Precio resuelto de la variante: si la variante no define precio se
+          // usa el del producto; el % de descuento aplica sobre ese base.
+          const variantBase = v.price != null ? v.price : product.price
+          const vp = resolvePrice(variantBase, v.compare_at_price, product.discount_percent)
           // Adjuntar datos del perfil aromático (notas, experiencia, emoji) si
           // la variante está vinculada a un perfil de fragancia.
           return {
@@ -85,8 +92,8 @@ export default defineEventHandler(async (event) => {
             description: v.description,
             imageUrl: v.image_url,
             colorHex: v.color_hex,
-            price: v.price,
-            compareAtPrice: v.compare_at_price,
+            price: vp.price,
+            compareAtPrice: vp.compareAtPrice,
             stock: isKit ? kitStock.stock : v.stock,
             isActive: v.is_active,
             // Campos del modelo flexible de variantes (dimensiones)

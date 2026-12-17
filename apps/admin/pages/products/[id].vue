@@ -68,6 +68,13 @@
             </div>
           </div>
           <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Descuento (%)</label>
+            <div class="relative">
+              <span class="absolute right-3 top-2.5 text-gray-400">%</span>
+              <input v-model="form.discount_percent" type="number" min="0" max="100" step="1" placeholder="0" title="Aplica a todas las variantes sin tocar los precios base. 0 = sin descuento." class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all" />
+            </div>
+          </div>
+          <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">Stock</label>
             <div v-if="useVariantOptions" class="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-gray-100 bg-gray-50">
               <span class="font-semibold text-gray-800">{{ variantStockTotal }}</span>
@@ -399,7 +406,7 @@ const form = reactive({
   name: '', subtitle: '', sku: '', slug: '', description: '', long_description: '', price: '', stock: 0,
   gtin: '', amazon_asin: '', images: [],
   is_active: true, is_featured: false, is_seasonal: false, google_category: '', free_shipping: false,
-  amazon_link: '', compare_at_price: '', cost_price: '',
+  amazon_link: '', compare_at_price: '', cost_price: '', discount_percent: '',
   category: '', sales_channel: 'directa', badge: '',
   prep_days_min: null,
   prep_days_max: null,
@@ -511,6 +518,7 @@ async function loadProduct() {
     form.amazon_link = data.amazon_link || ''
     form.compare_at_price = data.compare_at_price || ''
     form.cost_price = data.cost_price || ''
+    form.discount_percent = data.discount_percent || ''
     form.sales_channel = data.sales_channel || 'directa'
     form.personalization = data.personalization || null
     form.badge = data.badge || ''
@@ -544,7 +552,7 @@ async function loadProduct() {
 
       const meta = {}
       for (const c of combos) {
-        if (c?.label) meta[c.label] = { sku: c.sku ?? '', price: c.price ?? '', stock: c.stock ?? '', gtin: c.gtin ?? '', imageUrl: c.imageUrl ?? '' }
+        if (c?.label) meta[c.label] = { sku: c.sku ?? '', price: c.price ?? '', compareAtPrice: c.compareAtPrice ?? '', stock: c.stock ?? '', gtin: c.gtin ?? '', imageUrl: c.imageUrl ?? '' }
       }
       variantComboMeta.value = meta
     } else if (!isEventChannel.value && data.variants && data.variants.length > 0) {
@@ -567,7 +575,7 @@ async function loadProduct() {
         const meta = {}
         for (const v of data.variants) {
           if (v.fragrance_profile_id && v.name) {
-            meta[v.name] = { sku: v.sku ?? '', price: v.price ?? '', stock: v.stock ?? '', gtin: v.gtin ?? '', imageUrl: v.image_url ?? '' }
+            meta[v.name] = { sku: v.sku ?? '', price: v.price ?? '', compareAtPrice: v.compare_at_price ?? '', stock: v.stock ?? '', gtin: v.gtin ?? '', imageUrl: v.image_url ?? '' }
           }
         }
         variantComboMeta.value = meta
@@ -806,6 +814,7 @@ async function handleSave() {
           amazon_link: form.amazon_link || null,
           compare_at_price: form.compare_at_price ? parseFloat(form.compare_at_price) : null,
           cost_price: form.cost_price ? parseFloat(form.cost_price) : null,
+          discount_percent: form.discount_percent === '' || form.discount_percent == null ? null : Number(form.discount_percent),
           category_id: categoryId,
           sales_channel: form.sales_channel,
           badge: form.badge || null,

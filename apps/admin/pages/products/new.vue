@@ -148,6 +148,14 @@
             </div>
             <p class="text-xs text-gray-400 mt-1">Solo visible en admin (margen de ganancia)</p>
           </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Descuento (%)</label>
+            <div class="relative">
+              <span class="absolute right-3 top-2.5 text-gray-400">%</span>
+              <input v-model="form.discount_percent" type="number" min="0" max="100" step="1" placeholder="0" title="Aplica a todas las variantes sin tocar los precios base. 0 = sin descuento." class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none transition-all" />
+            </div>
+            <p class="text-xs text-gray-400 mt-1">Aplica a todo el producto (todas las variantes)</p>
+          </div>
         </div>
       </div>
 
@@ -602,6 +610,7 @@ const form = reactive({
   price: '',
   compare_at_price: '',
   cost_price: '',
+  discount_percent: '',
   stock: 0,
   weight_kg: '',
   length_cm: '',
@@ -879,6 +888,7 @@ async function handleSave() {
           price: parseFloat(form.price),
           compare_at_price: form.compare_at_price ? parseFloat(form.compare_at_price) : null,
           cost_price: form.cost_price ? parseFloat(form.cost_price) : null,
+          discount_percent: form.discount_percent === '' || form.discount_percent == null ? null : Number(form.discount_percent),
           stock: parseInt(form.stock) || 0,
           weight_kg: form.weight_kg ? parseFloat(form.weight_kg) : null,
           length_cm: form.length_cm ? parseFloat(form.length_cm) : null,

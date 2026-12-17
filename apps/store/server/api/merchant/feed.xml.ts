@@ -71,10 +71,12 @@ export default defineEventHandler(async (event) => {
       if (variants.length > 0) {
         for (const variant of variants) {
           // Usar precio de la variante si existe, si no el del producto
-          const price = variant.price || product.price
+          const base = variant.price || product.price
+          const resolved = resolvePrice(base, variant.compare_at_price || product.compare_at_price, product.discount_percent)
+          const price = resolved.price
           if (!price || price <= 0) continue
 
-          const compareAtPrice = variant.compare_at_price || product.compare_at_price
+          const compareAtPrice = resolved.compareAtPrice
           const variantImage = variant.image_url
             ? (variant.image_url.startsWith('http') ? variant.image_url : `${BASE_URL}${variant.image_url}`)
             : productImageLink
@@ -92,10 +94,11 @@ export default defineEventHandler(async (event) => {
             ? 'in_stock'
             : (product.allow_backorder ? 'preorder' : 'out_of_stock')
           xml += `      <g:availability>${availability}</g:availability>\n`
-          xml += `      <g:price>${escapeXml(price)} MXN</g:price>\n`
-
           if (compareAtPrice && compareAtPrice > price) {
+            xml += `      <g:price>${escapeXml(compareAtPrice)} MXN</g:price>\n`
             xml += `      <g:sale_price>${escapeXml(price)} MXN</g:sale_price>\n`
+          } else {
+            xml += `      <g:price>${escapeXml(price)} MXN</g:price>\n`
           }
 
           xml += `      <g:brand>${escapeXml(product.brand || 'PITAYA LAB')}</g:brand>\n`
@@ -142,14 +145,18 @@ export default defineEventHandler(async (event) => {
         xml += `      <g:description><![CDATA[${product.long_description || product.description || product.name}]]></g:description>\n`
         xml += `      <g:link>${escapeXml(productUrl)}</g:link>\n`
         xml += `      <g:image_link>${escapeXml(productImageLink)}</g:image_link>\n`
+        const resolved = resolvePrice(product.price, product.compare_at_price, product.discount_percent)
+        const price = resolved.price ?? product.price
+        const compareAtPrice = resolved.compareAtPrice
         const availability = product.stock > 0
           ? 'in_stock'
           : (product.allow_backorder ? 'preorder' : 'out_of_stock')
         xml += `      <g:availability>${availability}</g:availability>\n`
-        xml += `      <g:price>${escapeXml(product.price)} MXN</g:price>\n`
-
-        if (product.compare_at_price && product.compare_at_price > product.price) {
-          xml += `      <g:sale_price>${escapeXml(product.price)} MXN</g:sale_price>\n`
+        if (compareAtPrice && compareAtPrice > price) {
+          xml += `      <g:price>${escapeXml(compareAtPrice)} MXN</g:price>\n`
+          xml += `      <g:sale_price>${escapeXml(price)} MXN</g:sale_price>\n`
+        } else {
+          xml += `      <g:price>${escapeXml(price)} MXN</g:price>\n`
         }
 
         xml += `      <g:brand>${escapeXml(product.brand || 'PITAYA LAB')}</g:brand>\n`

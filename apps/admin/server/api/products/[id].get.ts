@@ -91,6 +91,7 @@ function buildVariantOptions(variants) {
       label: v.name,
       sku: v.sku,
       price: v.price,
+      compareAtPrice: v.compare_at_price ?? null,
       stock: v.stock,
       gtin: v.gtin || null,
       imageUrl: v.image_url || null,

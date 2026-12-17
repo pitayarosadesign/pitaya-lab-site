@@ -328,7 +328,7 @@ async function syncVariantOptions(supabaseAdmin, productId, variantOptions, base
   // editor de dimensiones no gestiona (al migrar productos legacy de aroma).
   const { data: existing } = await supabaseAdmin
     .from('product_variants')
-    .select('name, image_url, gtin')
+    .select('name, image_url, gtin, compare_at_price')
     .eq('product_id', productId)
   const existingByName = new Map((existing || []).map(v => [v.name, v]))
 
@@ -370,6 +370,9 @@ async function syncVariantOptions(supabaseAdmin, productId, variantOptions, base
       option_type_2: type2 || null,
       option_value_2: c.value2 ?? null,
       price: (c.price === null || c.price === undefined || c.price === '') ? null : parseFloat(c.price),
+      // Precio tachado por combinación: el editor manda el valor; si un
+      // cliente antiguo no lo envía, se preserva el previo con el mismo nombre.
+      compare_at_price: c.compareAtPrice !== undefined ? (c.compareAtPrice === '' || c.compareAtPrice == null ? null : parseFloat(c.compareAtPrice)) : (prev?.compare_at_price ?? null),
       stock: (c.stock === undefined || c.stock === null || c.stock === '') ? 0 : (parseInt(c.stock) || 0),
       // Imagen por combinación: el valor enviado por el editor manda; si un
       // cliente antiguo no lo envía (undefined), se preserva el previo.
