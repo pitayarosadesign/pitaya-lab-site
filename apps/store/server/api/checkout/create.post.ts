@@ -36,7 +36,10 @@ export default defineEventHandler(async (event) => {
     // Los ítems bajo pedido (recuerdos, backorder) no tienen límite de stock.
     const stockItems = items.filter((i: any) => !i.backorder)
     if (stockItems.length > 0) {
-      const productIds = [...new Set(stockItems.filter((i: any) => !i.variantId).map((i: any) => i.id))]
+      // item.id SIEMPRE es el id del producto (aunque el ítem traiga variante),
+      // para poder usar el stock del producto como fallback si la variante ya
+      // no existe (p. ej. se regeneró al editar el producto en el admin).
+      const productIds = [...new Set(stockItems.map((i: any) => i.id).filter(Boolean))]
       const variantIds = [...new Set(stockItems.filter((i: any) => i.variantId).map((i: any) => i.variantId))]
 
       const stockMap = new Map<string, { name?: string; stock: number; productId?: string }>()
@@ -67,11 +70,14 @@ export default defineEventHandler(async (event) => {
         const row: any = item.variantId
           ? stockMap.get(`v:${item.variantId}`)
           : stockMap.get(`p:${item.id}`)
-        const productId = item.variantId ? row?.productId : item.id
+        const productRow: any = stockMap.get(`p:${item.id}`)
+        const productId = item.variantId ? (row?.productId || item.id) : item.id
         const kit = kitStockMap.get(productId)
-        const available = kit ? kit.stock : (row ? (Number(row.stock) || 0) : 0)
+        // Si la variante ya no existe en la BD (id viejo tras editar el
+        // producto), validar contra el stock del producto en lugar de bloquear.
+        const available = kit ? kit.stock : (row ? (Number(row.stock) || 0) : (productRow ? (Number(productRow.stock) || 0) : 0))
         if (Number(item.quantity) > available) {
-          const name = row?.name || item.name
+          const name = row?.name || productRow?.name || item.name
           throw createError({
             statusCode: 400,
             message: `Stock insuficiente para "${name}": solo quedan ${available} disponibles.`,
