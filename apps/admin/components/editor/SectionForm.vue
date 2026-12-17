@@ -1483,13 +1483,22 @@ const categories = ref([])
 // resolvemos esas rutas a la URL completa del store para que la vista previa
 // pueda cargarlas sin 404.
 const config = useRuntimeConfig()
-const storeOrigin = (config.public.storeUrl || 'https://www.pitayalab.com.mx').replace(/\/+$/, '')
+// Dominio canónico del store en producción (donde vive /images/...).
+const STORE_ORIGIN_FALLBACK = 'https://www.pitayalab.com.mx'
 
 function resolvePreviewSrc(url) {
   if (!url) return url
   if (/^https?:\/\//i.test(url)) return url
-  if (url.startsWith('/')) return storeOrigin + url
-  return url
+  if (!url.startsWith('/')) return url
+
+  let origin = String(config.public.storeUrl || '').replace(/\/+$/, '')
+  // Si storeUrl no es un https real de producción (vacío, http, localhost o el
+  // dominio viejo), usamos el dominio canónico para que la vista previa cargue
+  // las imágenes del store sin depender de la config de Vercel.
+  if (!/^https:\/\//i.test(origin) || /localhost|127\.0\.0\.1|pitayarosadesign/i.test(origin)) {
+    origin = STORE_ORIGIN_FALLBACK
+  }
+  return origin + url
 }
 
 // Catálogo de productos para el bloque "products" (selección manual).
