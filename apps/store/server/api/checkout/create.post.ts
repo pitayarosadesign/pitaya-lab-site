@@ -32,6 +32,12 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, message: 'El carrito está vacío' })
     }
 
+    // Validar el email del cliente antes de crear la sesión: Stripe lo rechaza
+    // con un error poco claro si es inválido (ej. "test@").
+    if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(customerEmail).trim())) {
+      throw createError({ statusCode: 400, message: 'Ingresa un correo electrónico válido' })
+    }
+
     // Validar stock real en Supabase antes de crear la sesión de Stripe.
     // Los ítems bajo pedido (recuerdos, backorder) no tienen límite de stock.
     const stockItems = items.filter((i: any) => !i.backorder)
@@ -311,12 +317,9 @@ export default defineEventHandler(async (event) => {
       url: session.url,
       sessionId: session.id,
     }
-  } catch (e: any) {
+  } catch (e) {
     console.error('Error creando checkout:', e)
-    // Normalizar el error para que el cliente reciba SIEMPRE un JSON con el
-    // mensaje real (Stripe, validaciones, etc.), no un "Server Error" genérico.
-    const status = e?.statusCode || e?.status || 500
-    const message = e?.message || e?.raw?.message || 'Error creando checkout'
-    throw createError({ statusCode: status, message })
+    if (e.statusCode) throw e
+    throw createError({ statusCode: 500, message: e.message })
   }
 })

@@ -47,7 +47,8 @@
               </div>
               <div class="md:col-span-2">
                 <label class="block text-sm font-medium text-earth-700 mb-1">Email *</label>
-                <input v-model="form.email" type="email" placeholder="tu@correo.com" class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all" @blur="scheduleCapture" />
+                <input v-model="form.email" type="email" placeholder="tu@correo.com" :class="form.email && !emailValid ? 'border-red-300' : 'border-earth-200'" class="w-full px-4 py-2.5 rounded-xl border focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all" @blur="scheduleCapture" />
+                <p v-if="form.email && !emailValid" class="text-xs text-red-600 mt-1">Ingresa un correo válido (ej. nombre@correo.com)</p>
               </div>
               <div>
                 <label class="block text-sm font-medium text-earth-700 mb-1">Código postal *</label>
@@ -442,6 +443,9 @@ function normalizePhone(phone) {
 }
 const phoneValid = computed(() => normalizePhone(form.phone).length === 10)
 
+// Email válido (misma regla que valida el servidor antes de Stripe).
+const emailValid = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(form.email || '').trim()))
+
 // Calle y número son obligatorios para envío a domicilio (Estándar)
 const streetRequired = computed(() => selectedMethod.value === 'standard')
 const streetValid = computed(() => !streetRequired.value || form.street.trim().length > 2)
@@ -449,7 +453,7 @@ const streetValid = computed(() => !streetRequired.value || form.street.trim().l
 const canPay = computed(() => {
   return form.name.trim().length > 1
     && phoneValid.value
-    && form.email.includes('@')
+    && emailValid.value
     && form.postalCode.length === 5
     && streetValid.value
     && !checkoutLoading.value
@@ -513,7 +517,7 @@ let captureInFlight = null
 
 function captureAbandoned() {
   const email = String(form.email || '').trim()
-  if (!email.includes('@')) return
+  if (!emailValid.value) return
 
   captureInFlight = $fetch('/api/checkout/capture', {
     method: 'POST',
@@ -535,7 +539,7 @@ function captureAbandoned() {
 
 function scheduleCapture() {
   const email = String(form.email || '').trim()
-  if (!email.includes('@')) return
+  if (!emailValid.value) return
   if (captureTimer) clearTimeout(captureTimer)
   captureTimer = setTimeout(() => {
     captureTimer = null
