@@ -34,6 +34,7 @@
             :disabled="uploading"
           >{{ uploading ? 'Subiendo...' : '📷 Subir imagen' }}</button>
         </div>
+        <p class="text-[11px] text-gray-400">Recomendado: hasta 1600 px en el lado mayor · WebP/JPG calidad 80 · máx 5 MB</p>
       </div>
     </div>
   </div>

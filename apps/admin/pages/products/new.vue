@@ -107,7 +107,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
           </svg>
           <p class="text-sm text-gray-500">Arrastra imágenes aquí o <span class="text-primary-600 font-medium">haz clic para subir</span></p>
-          <p class="text-xs text-gray-400 mt-1">PNG, JPG o WebP · Max 5MB</p>
+          <p class="text-xs text-gray-400 mt-1">PNG, JPG o WebP · Máx 5 MB · Recomendado: 1600×1600 px (cuadrada 1:1), calidad 80</p>
         </div>
         <div v-if="form.images.length > 0" class="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-3">
           <div v-for="(img, index) in form.images" :key="index" class="relative group aspect-square rounded-lg overflow-hidden border border-gray-200" :class="{ 'ring-2 ring-primary-500': index === 0 }">
