@@ -1483,16 +1483,19 @@ const remainingStock = computed(() =>
   availableStock.value == null ? null : Math.max(0, availableStock.value - inCartQty.value)
 )
 
-// Reloj local para recalcular la fecha en cliente (evita desajustes de zona
-// horaria en SSR y actualiza al pasar el corte de las 13:00).
-const nowTick = ref(new Date())
+// Reloj local para recalcular la fecha en cliente. Arranca en null para que
+// servidor y cliente rendericen lo mismo durante la hidratación (sin fecha
+// hasta montar); se llena en onMounted y se refresca cada 30s para reflejar
+// el corte de las 13:00.
+const nowTick = ref<Date | null>(null)
 let deliveryTickTimer = null
 
 // Bajo pedido: 2 días hábiles de elaboración + 1-2 días de envío express.
 // Con stock: se envía directo (1-2 días hábiles).
-const productDelivery = computed(() =>
-  estimateDelivery({ now: nowTick.value, isBackorder: isMadeToOrder.value }, { ...deliveryConfig })
-)
+const productDelivery = computed(() => {
+  if (!nowTick.value) return null
+  return estimateDelivery({ now: nowTick.value, isBackorder: isMadeToOrder.value }, { ...deliveryConfig })
+})
 const productDeliveryDeadlineText = computed(() =>
   productDelivery.value ? formatDeliveryDeadline(productDelivery.value) : ''
 )
@@ -1755,6 +1758,32 @@ useSeoMeta({
   ogTitle: seoTitle,
   ogDescription: seoDescription,
   ogImage: activeImage,
+  ogType: 'product',
+  ogUrl: () => `https://www.pitayalab.com.mx/product/${route.params.slug}`,
+})
+
+// 🏷️ Meta tags Open Graph de precio/stock (objeto "product").
+// No los usa TikTok Shop (su importador por URL es por lista blanca), pero sí
+// ayudan a Pinterest y a cualquier scraper/importador que lea Open Graph.
+const ogProductMeta = computed(() => {
+  if (!product.value) return []
+  const price = String(activePrice.value ?? 0)
+  const availability = currentStock.value > 0
+    ? 'instock'
+    : (product.value.allowBackorder ? 'preorder' : 'outofstock')
+  return [
+    { property: 'og:price:amount', content: price },
+    { property: 'og:price:currency', content: 'MXN' },
+    { property: 'og:availability', content: availability },
+    { property: 'product:price:amount', content: price },
+    { property: 'product:price:currency', content: 'MXN' },
+    { property: 'product:availability', content: availability },
+    { property: 'product:brand', content: product.value.brand || 'PITAYA LAB' },
+  ]
+})
+
+useHead({
+  meta: ogProductMeta,
 })
 
 // 🏷️ JSON-LD Product Schema para Google Rich Results
