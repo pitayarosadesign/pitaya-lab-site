@@ -1487,7 +1487,7 @@ const remainingStock = computed(() =>
 // servidor y cliente rendericen lo mismo durante la hidratación (sin fecha
 // hasta montar); se llena en onMounted y se refresca cada 30s para reflejar
 // el corte de las 13:00.
-const nowTick = ref<Date | null>(null)
+const nowTick = ref(null)
 let deliveryTickTimer = null
 
 // Bajo pedido: 2 días hábiles de elaboración + 1-2 días de envío express.
@@ -1782,9 +1782,9 @@ const ogProductMeta = computed(() => {
   ]
 })
 
-useHead({
-  meta: ogProductMeta,
-})
+useHead(() => ({
+  meta: ogProductMeta.value,
+}))
 
 // 🏷️ JSON-LD Product Schema para Google Rich Results
 const productSchema = computed(() => {
