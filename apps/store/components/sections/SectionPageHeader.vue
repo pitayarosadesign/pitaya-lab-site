@@ -3,7 +3,7 @@
     <!-- Imagen de fondo opcional -->
     <img
       v-if="content.image_url"
-      :src="content.image_url"
+      :src="useOptimizedImage(content.image_url, { width: 1600 })"
       alt=""
       class="absolute inset-0 w-full h-full object-cover"
       loading="lazy"

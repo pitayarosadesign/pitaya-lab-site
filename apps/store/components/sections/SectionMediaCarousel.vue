@@ -44,11 +44,12 @@
                 muted
                 loop
                 playsinline
+                preload="metadata"
                 :class="['w-full h-full', objectFitClass]"
               ></video>
               <img
                 v-else-if="slide.poster_url"
-                :src="slide.poster_url"
+                :src="useOptimizedImage(slide.poster_url, { width: 1600 })"
                 :class="['w-full h-full', objectFitClass]"
                 :alt="slide.caption || ''"
                 loading="lazy"
@@ -58,7 +59,7 @@
             <!-- Imagen -->
             <img
               v-else
-              :src="slide.media_url"
+              :src="useOptimizedImage(slide.media_url, { width: 1600 })"
               :class="['w-full h-full', objectFitClass]"
               :alt="slide.caption || ''"
               loading="lazy"

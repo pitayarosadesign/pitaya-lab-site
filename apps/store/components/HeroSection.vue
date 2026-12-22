@@ -232,6 +232,7 @@
           muted
           loop
           playsinline
+          preload="metadata"
           :poster="poster"
           class="w-full h-full object-cover"
         >
