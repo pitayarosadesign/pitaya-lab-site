@@ -26,6 +26,17 @@
           <option value="converted">Convertidos</option>
           <option value="superseded">Reemplazados</option>
           <option value="expired">Expirados</option>
+          <option value="archived">Archivados</option>
+        </select>
+        <select
+          v-model="filterAge"
+          class="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-400"
+        >
+          <option value="">Cualquier fecha</option>
+          <option value="7">Últimos 7 días</option>
+          <option value="30">Últimos 30 días</option>
+          <option value="90">Últimos 90 días</option>
+          <option value="older90">Más de 90 días</option>
         </select>
       </div>
     </div>
@@ -109,6 +120,20 @@
                 >
                   Marcar contactado
                 </button>
+                <button
+                  v-if="cart.status !== 'converted' && cart.status !== 'archived'"
+                  @click="archiveCart(cart)"
+                  class="text-xs font-medium text-gray-500 hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors"
+                >
+                  Archivar
+                </button>
+                <button
+                  v-if="cart.status !== 'converted'"
+                  @click="deleteCart(cart)"
+                  class="text-xs font-medium text-red-500 hover:text-red-700 px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors"
+                >
+                  Eliminar
+                </button>
               </div>
             </td>
           </tr>
@@ -119,8 +144,12 @@
     <!-- Vacío -->
     <div v-else class="text-center py-20 bg-white rounded-2xl border border-gray-200">
       <p class="text-5xl mb-4">🛒</p>
-      <h3 class="text-lg font-semibold text-gray-900 mb-2">No hay carritos abandonados</h3>
-      <p class="text-sm text-gray-500">Cuando un cliente llegue al pago y no complete la compra, aparecerá aquí.</p>
+      <h3 class="text-lg font-semibold text-gray-900 mb-2">
+        {{ loadError ? 'No se pudieron cargar los carritos' : (carts.length === 0 ? 'No hay carritos abandonados' : 'Sin resultados') }}
+      </h3>
+      <p class="text-sm text-gray-500">
+        {{ loadError || (carts.length === 0 ? 'Cuando un cliente llegue al pago y no complete la compra, aparecerá aquí.' : 'No hay carritos que coincidan con los filtros seleccionados.') }}
+      </p>
     </div>
 
     <!-- Modal de envío de correo -->
@@ -211,7 +240,9 @@
 const config = useRuntimeConfig()
 const loading = ref(true)
 const carts = ref([])
+const loadError = ref('')
 const filterStatus = ref('')
+const filterAge = ref('')
 const copiedId = ref('')
 
 // ---------- Envío de correo de recuperación ----------
@@ -223,8 +254,30 @@ const emailError = ref('')
 const emailResult = ref('')
 
 const filteredCarts = computed(() => {
-  if (!filterStatus.value) return carts.value
-  return carts.value.filter(c => c.status === filterStatus.value)
+  let list = carts.value
+
+  if (filterStatus.value) {
+    list = list.filter(c => c.status === filterStatus.value)
+  }
+
+  if (filterAge.value) {
+    const now = Date.now()
+    const dayMs = 86400000
+    if (filterAge.value === 'older90') {
+      list = list.filter(c => {
+        const t = new Date(c.created_at).getTime()
+        return t && (now - t) / dayMs > 90
+      })
+    } else {
+      const maxDays = Number(filterAge.value)
+      list = list.filter(c => {
+        const t = new Date(c.created_at).getTime()
+        return t && (now - t) / dayMs <= maxDays
+      })
+    }
+  }
+
+  return list
 })
 
 onMounted(async () => {
@@ -233,6 +286,7 @@ onMounted(async () => {
     carts.value = res?.carts || []
   } catch (e) {
     console.error('Error cargando carritos abandonados:', e)
+    loadError.value = e?.data?.message || e?.message || 'No se pudo conectar con el servidor.'
   } finally {
     loading.value = false
   }
@@ -270,6 +324,7 @@ function statusLabel(status) {
     converted: 'Convertido',
     superseded: 'Reemplazado',
     expired: 'Expirado',
+    archived: 'Archivado',
   }
   return labels[status] || status
 }
@@ -282,6 +337,7 @@ function statusBadge(status) {
     converted: 'bg-green-50 text-green-700 border border-green-200',
     superseded: 'bg-gray-50 text-gray-500 border border-gray-200',
     expired: 'bg-red-50 text-red-700 border border-red-200',
+    archived: 'bg-slate-50 text-slate-500 border border-slate-200',
   }
   return colors[status] || 'bg-gray-50 text-gray-600 border border-gray-200'
 }
@@ -325,6 +381,33 @@ async function markContacted(cart) {
   } catch (e) {
     console.error('Error marcando como contactado:', e)
     alert('No se pudo actualizar el estado.')
+  }
+}
+
+async function archiveCart(cart) {
+  try {
+    await $fetch(`/api/carts/${cart.id}`, {
+      method: 'PUT',
+      body: { status: 'archived' },
+    })
+    cart.status = 'archived'
+  } catch (e) {
+    console.error('Error archivando carrito:', e)
+    alert('No se pudo archivar el carrito.')
+  }
+}
+
+async function deleteCart(cart) {
+  const label = cart.customer_name || cart.customer_email || 'este carrito'
+  if (!confirm(`¿Eliminar permanentemente el carrito de ${label}? Esta acción no se puede deshacer.`)) {
+    return
+  }
+  try {
+    await $fetch(`/api/carts/${cart.id}`, { method: 'DELETE' })
+    carts.value = carts.value.filter(c => c.id !== cart.id)
+  } catch (e) {
+    console.error('Error eliminando carrito:', e)
+    alert('No se pudo eliminar el carrito.')
   }
 }
 
