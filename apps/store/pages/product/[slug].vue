@@ -932,7 +932,6 @@ const { freeShippingMin, pointPostFreeMin, remainingForFreeShipping, freeShippin
 // Auto-importadas desde composables/useFragrance.ts:
 // const fragranceOfVariant = (v: any) => ...  → disponible como import automático
 
-const product = ref(null)
 const error = ref(false)
 
 // Carga el producto en SSR y se hidrata en el cliente (sin refetch al montar).
@@ -948,6 +947,10 @@ const {
   },
   { watch: [() => route.params.slug], default: () => null },
 )
+
+// Derivado del async data para que SSR renderice producto, título y OG sin
+// depender de un watcher (que corre tarde para el head en el servidor).
+const product = computed(() => productData.value || null)
 const selectedVariant = ref(null)
 
 // 📊 Facebook Pixel - ViewContent (se dispara cuando carga el producto)
@@ -1682,7 +1685,6 @@ function addToCart() {
 // Aplica el producto cargado: selecciona la variante inicial según la URL
 // (?aroma=...) o la primera con stock disponible.
 function applyProduct(p) {
-  product.value = p
   if (p?.variants?.length > 0) {
     const requestedAroma = route.query.aroma
     let initial = p.variants[0]
