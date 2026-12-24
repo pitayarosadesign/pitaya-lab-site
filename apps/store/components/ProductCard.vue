@@ -324,6 +324,23 @@ const props = defineProps({
     type: Number,
     default: null
   },
+  // SKU del producto (fallback cuando no hay variante vinculada)
+  sku: {
+    type: String,
+    default: null
+  },
+  // Variantes del producto para vincular "Agregar" a una variante real.
+  // Cada variante: { id, name, sku, price, stock, isActive, imageUrl }.
+  variants: {
+    type: Array,
+    default: () => []
+  },
+  // true = kit virtual: se agrega como producto completo (sin variante) y usa
+  // el stock calculado del kit, no el de una variante.
+  isKit: {
+    type: Boolean,
+    default: false
+  },
   // Slug de categoría para detectar recuerdos (hechos a mano, siempre disponibles)
   categorySlug: {
     type: String,
@@ -340,17 +357,40 @@ const showToast = ref(false)
 const minQty = computed(() => Math.max(1, Number(props.minOrderQuantity) || 1))
 const qty = ref(minQty.value)
 
-// Agotado: sin stock y no es recuerdo (los recuerdos se hacen bajo pedido).
-const isSoldOut = computed(() => props.stock != null && Number(props.stock) <= 0 && props.categorySlug !== 'recuerdos')
+// Variante por defecto para "Agregar": la primera variante activa con stock.
+// Si todas están agotadas se conserva la primera activa (el botón quedará
+// deshabilitado por stock). Los recuerdos (sobre pedido) se vinculan a su
+// primera variante activa sin filtrar por stock, igual que en el carrito.
+const defaultVariant = computed(() => {
+  // Los kits se agregan completos: nunca se vinculan a una variante.
+  if (props.isKit) return null
+  const list = Array.isArray(props.variants) ? props.variants : []
+  const active = list.filter(v => v && v.isActive !== false)
+  if (props.categorySlug === 'recuerdos') return active[0] || null
+  return active.find(v => Number(v.stock) > 0) || active[0] || null
+})
 
 // Stock vendible (null para recuerdos = sin límite, se hacen bajo pedido).
-const availableStock = computed(() =>
-  props.categorySlug === 'recuerdos' ? null : (props.stock != null ? Number(props.stock) : null)
-)
+// Prefiere el stock de la variante por defecto; si no hay variantes usa el
+// stock del producto que llega por prop.
+const availableStock = computed(() => {
+  if (props.isKit) return props.stock != null ? Number(props.stock) : null
+  if (props.categorySlug === 'recuerdos') return null
+  const v = defaultVariant.value
+  if (v && v.stock != null) return Number(v.stock)
+  return props.stock != null ? Number(props.stock) : null
+})
 
-// Unidades ya agregadas de este mismo producto (la tarjeta agrega sin variante).
+// Agotado: sin stock y no es recuerdo (los recuerdos se hacen bajo pedido).
+const isSoldOut = computed(() => {
+  if (props.categorySlug === 'recuerdos') return false
+  const st = availableStock.value
+  return st != null && st <= 0
+})
+
+// Unidades ya agregadas de este mismo producto/variante.
 const cartKey = computed(() => String(props.productId || props.productSlug || props.productName))
-const inCartQty = computed(() => cart.quantityInCart(cartKey.value, null))
+const inCartQty = computed(() => cart.quantityInCart(cartKey.value, defaultVariant.value?.id ?? null))
 
 // Stock restante considerando lo que ya está en el carrito.
 const remainingStock = computed(() =>
@@ -442,17 +482,21 @@ function addToCart() {
     return
   }
 
+  const variant = defaultVariant.value
+
   cart.addItem({
     id: String(props.productId || props.productSlug || props.productName),
     slug: props.productSlug || '',
+    sku: variant?.sku || props.sku || null,
     name: props.productName,
-    subtitle: '',
-    price: props.price,
-    image: props.imageUrl,
-    variant: null,
+    subtitle: props.subtitle || '',
+    price: variant?.price != null ? Number(variant.price) : Number(props.price),
+    image: variant?.imageUrl || props.imageUrl,
+    variant: variant ? { id: variant.id, name: variant.name } : null,
     quantity: qty.value,
     minOrderQuantity: minQty.value,
     stock: availableStock.value,
+    backorder: props.categorySlug === 'recuerdos',
     prepDaysMin: props.prepDaysMin,
     prepDaysMax: props.prepDaysMax,
   })

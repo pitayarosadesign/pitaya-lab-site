@@ -25,7 +25,10 @@
           :compare-at-price="product.compareAtPrice"
           :price-from="product.priceFrom"
           :has-price-range="product.hasPriceRange"
-          :product-id="product.id"
+          :product-id="product.dbId"
+          :sku="product.sku"
+          :variants="product.variants"
+          :is-kit="product.isKit"
           :badge="product.badge"
           :is-featured="product.isFeatured"
           :is-seasonal="product.isSeasonal"
@@ -108,7 +111,7 @@ async function loadProducts() {
     // Catálogo visible: menudeo + eventos/recuerdos, solo activos.
     let query = supabase
       .from('products')
-      .select('*, product_categories(name, slug), product_images(url, is_primary, sort_order), product_variants(id, price, is_active)')
+      .select('*, product_categories(name, slug), product_images(url, is_primary, sort_order), product_variants(id, name, sku, image_url, price, compare_at_price, stock, is_active)')
       .in('sales_channel', ['directa', 'evento'])
       .eq('is_active', true)
 
@@ -173,6 +176,18 @@ async function loadProducts() {
       const priceFrom = pricedVariants.length ? Math.min(...pricedVariants) : (Number(p.price) || 0)
       const hasPriceRange = new Set(pricedVariants).size > 1
 
+      // Variantes reales para vincular el botón "Agregar" de la tarjeta
+      // (la tarjeta elige la primera activa con stock).
+      const variants = (p.product_variants || []).map(v => ({
+        id: v.id,
+        name: v.name,
+        sku: v.sku || null,
+        price: v.price != null ? Number(v.price) : null,
+        stock: v.stock != null ? Number(v.stock) : null,
+        isActive: v.is_active !== false,
+        imageUrl: v.image_url || null,
+      }))
+
       return {
         id: p.slug || p.id,
         dbId: p.id,
@@ -184,6 +199,9 @@ async function loadProducts() {
         compareAtPrice: p.compare_at_price || null,
         priceFrom,
         hasPriceRange,
+        sku: p.sku || null,
+        variants,
+        isKit: !!p.is_kit,
         image: primaryImg?.url || null,
         amazonLink: p.amazon_link || 'https://www.amazon.com.mx/stores/PitayaLab/page/9A7C33BA-7EBF-41E8-9F0F-FEE7FE78A329',
         category: p.product_categories?.name || '',
