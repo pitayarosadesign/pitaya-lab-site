@@ -39,6 +39,7 @@ export const DEFAULT_B2B = {
     label_specs: 'Sube tu diseño en formato PNG/PDF a 300 dpi, medida exacta 5x5 cm',
     label_size: '5x5 cm',
     lead_time_days: 15,
+    lead_time_min_days: 10,
     whatsapp: '523333856064',
   },
   contacto: {

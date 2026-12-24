@@ -3,9 +3,9 @@
     <!-- Tarjeta principal -->
     <div class="bg-white rounded-3xl border border-earth-100 shadow-lg overflow-hidden">
       <div class="bg-gradient-to-r from-primary-900 to-earth-900 text-white px-6 md:px-10 py-8">
-        <h3 class="text-2xl md:text-3xl font-serif font-bold">📦 Calculadora de Mayoreo</h3>
+        <h3 class="text-2xl md:text-3xl font-serif font-bold">📦 {{ cardTitle }}</h3>
         <p class="text-primary-200 mt-2 text-sm md:text-base max-w-2xl">
-          Abre una categoría, escribe tus cantidades y el descuento se aplica automáticamente según el volumen (25% a 35%).
+          {{ intro }}
         </p>
       </div>
 
@@ -225,6 +225,14 @@ const { query } = useB2BSearch()
 const emit = defineEmits<{
   (e: 'order', payload: any): void
 }>()
+
+// Contenido editable desde la sección del admin (título e intro de la tarjeta).
+const props = defineProps({
+  content: { type: Object, default: () => ({}) },
+})
+
+const cardTitle = computed(() => props.content?.title || 'Calculadora de Mayoreo')
+const intro = computed(() => props.content?.intro || 'Abre una categoría, escribe tus cantidades y el descuento se aplica automáticamente según el volumen (25% a 35%).')
 
 // Config por defecto
 const tiers = [

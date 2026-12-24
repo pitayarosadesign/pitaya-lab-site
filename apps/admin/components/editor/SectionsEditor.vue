@@ -580,6 +580,7 @@ function getDefaultContent(type) {
         eyebrow: 'Mayoreo Comercial',
         title: 'Calculadora de Mayoreo',
         subtitle: 'Cotiza tu pedido al instante. El descuento se aplica automáticamente según el volumen total.',
+        intro: 'Abre una categoría, escribe tus cantidades y el descuento se aplica automáticamente según el volumen (25% a 35%).',
       },
       settings: { enabled: true },
     },

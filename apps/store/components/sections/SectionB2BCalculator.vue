@@ -7,7 +7,7 @@
         <p class="text-earth-500 mt-3">{{ subtitle }}</p>
       </div>
 
-      <CalculadoraMayoreo @order="$emit('order', $event)" />
+      <CalculadoraMayoreo :content="content" @order="$emit('order', $event)" />
     </div>
   </section>
 </template>

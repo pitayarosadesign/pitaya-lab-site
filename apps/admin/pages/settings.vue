@@ -423,17 +423,21 @@
             <h3 class="text-sm font-bold text-gray-800 mb-3">Recuerdos & Eventos</h3>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Mínimo de piezas</label>
-                <input v-model.number="b2b.recuerdos.minPieces" type="number" min="1" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm" />
+                <label class="block text-sm font-medium text-gray-700 mb-1">Tamaño de etiqueta</label>
+                <input v-model="b2b.recuerdos.label_size" type="text" placeholder="5x5 cm" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm" />
               </div>
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Precio base por pieza ($)</label>
-                <input v-model.number="b2b.recuerdos.basePrice" type="number" min="0" step="0.01" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm" />
+                <label class="block text-sm font-medium text-gray-700 mb-1">Días de anticipación</label>
+                <input v-model.number="b2b.recuerdos.lead_time_days" type="number" min="1" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm" />
               </div>
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Kit premium ($)</label>
-                <input v-model.number="b2b.recuerdos.premiumKitPrice" type="number" min="0" step="0.01" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm" />
+                <label class="block text-sm font-medium text-gray-700 mb-1">Mínimo días antes del evento</label>
+                <input v-model.number="b2b.recuerdos.lead_time_min_days" type="number" min="1" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm" />
               </div>
+            </div>
+            <div class="mt-4">
+              <label class="block text-sm font-medium text-gray-700 mb-1">Especificaciones de etiqueta</label>
+              <textarea v-model="b2b.recuerdos.label_specs" rows="2" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm" />
             </div>
           </div>
 
@@ -601,9 +605,10 @@ const b2b = reactive({
     { min: 100, max: null, discount_percent: 35, label: 'Nivel 3' },
   ],
   recuerdos: {
-    minPieces: 30,
-    basePrice: 55,
-    premiumKitPrice: 15,
+    label_size: '5x5 cm',
+    label_specs: 'Sube tu diseño en formato PNG/PDF a 300 dpi, medida exacta 5x5 cm',
+    lead_time_days: 15,
+    lead_time_min_days: 10,
   },
   contacto: {
     whatsapp: '',
@@ -655,7 +660,9 @@ onMounted(async () => {
             break
           case 'b2b_comercial':
             if (value?.tiers) b2b.tiers = value.tiers
-            if (value?.recuerdos) Object.assign(b2b.recuerdos, value.recuerdos)
+            break
+          case 'b2b_recuerdos':
+            if (value) Object.assign(b2b.recuerdos, value)
             break
           case 'b2b_contacto':
             if (value) Object.assign(b2b.contacto, value)
@@ -796,8 +803,8 @@ async function saveB2BConfig() {
     await saveSection('b2b_comercial', {
       enabled: true,
       tiers: b2b.tiers,
-      recuerdos: b2b.recuerdos,
     })
+    await saveSection('b2b_recuerdos', { ...b2b.recuerdos, enabled: true })
     await saveSection('b2b_contacto', { ...b2b.contacto })
     alert('✅ Configuración B2B guardada')
   } catch (e) {

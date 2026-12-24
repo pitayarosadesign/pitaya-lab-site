@@ -62,6 +62,12 @@ const config = reactive({
       { icon: '🏷️', text: 'Etiquetado privado disponible' },
       { icon: '🚚', text: 'Envíos seguros a todo México' },
     ],
+    search: {
+      title: 'Encuentra tu producto y cotiza',
+      placeholder: 'Buscar por producto o categoría…',
+      categoriesLabel: 'Categorías rápidas',
+    },
+    quickCategories: ['🕯️ Velas de Soya', '🌿 Brumas Aromáticas', '💧 Aceites Aromáticos', '🪵 Difusores', '🧴 Jabones y Cremas'],
   },
   sampleKit: {
     eyebrow: 'Kit de Muestras B2B',

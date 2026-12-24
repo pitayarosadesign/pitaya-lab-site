@@ -30,7 +30,7 @@
           <div>
             <p class="font-semibold text-amber-800 text-sm">Pide con anticipación</p>
             <p class="text-amber-700 text-sm leading-relaxed">
-              Recomendamos pedir con <strong>15 días de anticipación</strong> (mínimo <strong>10 días antes</strong> de tu evento) para garantizar la entrega.
+              Recomendamos pedir con <strong>{{ leadTimeDays }} días de anticipación</strong> (mínimo <strong>{{ leadTimeMinDays }} días antes</strong> de tu evento) para garantizar la entrega.
             </p>
           </div>
         </div>
@@ -236,7 +236,7 @@
           <div class="mt-6 flex items-start gap-2.5 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
             <span class="text-lg leading-none mt-0.5">⏱️</span>
             <p class="text-xs text-amber-800 leading-relaxed">
-              <strong>Recuerda:</strong> pide con <strong>15 días de anticipación</strong> (mínimo <strong>10 días antes</strong> de tu evento) para garantizar la entrega.
+              <strong>Recuerda:</strong> pide con <strong>{{ leadTimeDays }} días de anticipación</strong> (mínimo <strong>{{ leadTimeMinDays }} días antes</strong> de tu evento) para garantizar la entrega.
             </p>
           </div>
 
@@ -277,11 +277,13 @@ const config = reactive({
   label_specs: 'Incluye etiqueta personalizada con tu diseño o nuestra plantilla. Sube tu diseño en PNG/PDF a 300 dpi o escribe los nombres y fecha.',
   label_size: 'estándar',
   lead_time_days: 15,
+  lead_time_min_days: 10,
 })
 const labelSpecs = computed(() => config.label_specs)
 const labelSize = computed(() => config.label_size)
 
 const leadTimeDays = computed(() => Number(config.lead_time_days) || 15)
+const leadTimeMinDays = computed(() => Number(config.lead_time_min_days) || 10)
 
 /* Carga de recuerdos: products con canal 'evento' */
 const primerCarga = ref(true)
@@ -297,6 +299,7 @@ async function cargarRecuerdos() {
       if (cfg.recuerdos.label_specs) config.label_specs = cfg.recuerdos.label_specs
       if (cfg.recuerdos.label_size) config.label_size = cfg.recuerdos.label_size
       if (cfg.recuerdos.lead_time_days) config.lead_time_days = cfg.recuerdos.lead_time_days
+      if (cfg.recuerdos.lead_time_min_days) config.lead_time_min_days = cfg.recuerdos.lead_time_min_days
     }
     const res: any = await $fetch('/api/products?channel=evento')
     const list = res?.products || []
