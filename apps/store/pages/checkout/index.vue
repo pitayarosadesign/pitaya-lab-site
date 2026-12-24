@@ -509,7 +509,7 @@ async function fetchQuote() {
   }
 }
 
-// 📩 Captura del carrito abandonado apenas se escribe el email (blur + debounce).
+// 📩 Captura del carrito abandonado apenas se escribe el email (watch + blur, con debounce).
 // Comparte el upsert con /checkout/create vía client_token; handlePay espera a
 // que termine cualquier captura en vuelo para evitar la carrera.
 let captureTimer = null
@@ -546,6 +546,10 @@ function scheduleCapture() {
     captureAbandoned()
   }, 1500)
 }
+
+// Captura también mientras se escribe el email (no solo al salir del campo),
+// para no perder el registro si el cliente cierra la pestaña sin hacer blur.
+watch(() => form.email, () => scheduleCapture())
 
 async function handlePay() {
   if (!canPay.value) return
