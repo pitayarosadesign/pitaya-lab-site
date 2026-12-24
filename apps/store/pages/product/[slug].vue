@@ -933,14 +933,28 @@ const { freeShippingMin, pointPostFreeMin, remainingForFreeShipping, freeShippin
 // const fragranceOfVariant = (v: any) => ...  → disponible como import automático
 
 const product = ref(null)
-const loading = ref(true)
 const error = ref(false)
+
+// Carga el producto en SSR y se hidrata en el cliente (sin refetch al montar).
+// La clave es dinámica por slug para permitir navegación entre productos.
+const {
+  data: productData,
+  pending: loading,
+} = useAsyncData(
+  () => `product-${route.params.slug}`,
+  async () => {
+    const data = await $fetch(`/api/products/${route.params.slug}`)
+    return data?.product || null
+  },
+  { watch: [() => route.params.slug], default: () => null },
+)
 const selectedVariant = ref(null)
 
 // 📊 Facebook Pixel - ViewContent (se dispara cuando carga el producto)
 // y 📈 Google Ads - View Item (una vez por producto visto).
 let lastGoogleViewItemKey = ''
 watch(product, (p) => {
+  if (!import.meta.client) return
   if (p?.id) {
     trackFbEvent('ViewContent', {
       content_ids: [p.sku || p.id],
@@ -1665,66 +1679,57 @@ function addToCart() {
   }, 3500)
 }
 
-// Cargar producto
-async function loadProduct() {
-  loading.value = true
-  error.value = false
+// Aplica el producto cargado: selecciona la variante inicial según la URL
+// (?aroma=...) o la primera con stock disponible.
+function applyProduct(p) {
+  product.value = p
+  if (p?.variants?.length > 0) {
+    const requestedAroma = route.query.aroma
+    let initial = p.variants[0]
 
-  try {
-    // Intentar desde API
-    const data = await $fetch(`/api/products/${route.params.slug}`)
-    if (data?.product) {
-      product.value = data.product
-      // Seleccionar la variante del aroma indicado en la URL (?aroma=...)
-      // si viene desde el catálogo; si no, la primera variante con stock.
-      if (data.product.variants?.length > 0) {
-        const requestedAroma = route.query.aroma
-        let initial = data.product.variants[0]
-
-        if (requestedAroma) {
-          const requested = String(requestedAroma).toLowerCase()
-          const match = data.product.variants.find(v => {
-            const prog = v.fragrance
-            // Coincidir por slug del perfil o por nombre del aroma/variante
-            if (prog) {
-              if (prog.slug && prog.slug.toLowerCase() === requested) return true
-              if (prog.name && prog.name.toLowerCase() === requested) return true
-            }
-            if (v.name && v.name.toLowerCase() === requested) return true
-            return false
-          })
-          if (match) initial = match
-        } else {
-          // Por defecto, aterrizar en una variante con stock disponible.
-          // Si todas están agotadas, se conserva la primera (mostrará "Agotado").
-          const inStock = data.product.variants.find(v => Number(v.stock) > 0)
-          if (inStock) initial = inStock
+    if (requestedAroma) {
+      const requested = String(requestedAroma).toLowerCase()
+      const match = p.variants.find(v => {
+        const prog = v.fragrance
+        // Coincidir por slug del perfil o por nombre del aroma/variante
+        if (prog) {
+          if (prog.slug && prog.slug.toLowerCase() === requested) return true
+          if (prog.name && prog.name.toLowerCase() === requested) return true
         }
-
-        selectedVariant.value = initial
-        // Si el producto usa el modelo flexible, inicializar la selección de
-        // dimensiones a partir de la variante inicial.
-        if (initial?.optionType1) {
-          initFlexibleSelection(initial)
-        }
-        // Si la variante inicial tiene foto propia, mostrarla como imagen
-        // principal de la galería (Opción A). Si no, se muestra el producto.
-        showingVariantImage.value = !!(initial?.imageUrl)
-      }
-      // Cargar relacionados
-      await loadRelatedProducts(data.product.categorySlug, data.product.id)
+        if (v.name && v.name.toLowerCase() === requested) return true
+        return false
+      })
+      if (match) initial = match
     } else {
-      error.value = true
+      // Por defecto, aterrizar en una variante con stock disponible.
+      // Si todas están agotadas, se conserva la primera (mostrará "Agotado").
+      const inStock = p.variants.find(v => Number(v.stock) > 0)
+      if (inStock) initial = inStock
     }
-  } catch (e) {
-    // El producto solo proviene de Supabase (vía API). Si no existe o hay un
-    // error de red, se muestra el estado de error (sin inventar datos estáticos).
-    console.warn('Error cargando producto:', e.message)
-    error.value = true
-  } finally {
-    loading.value = false
+
+    selectedVariant.value = initial
+    // Si el producto usa el modelo flexible, inicializar la selección de
+    // dimensiones a partir de la variante inicial.
+    if (initial?.optionType1) {
+      initFlexibleSelection(initial)
+    }
+    // Si la variante inicial tiene foto propia, mostrarla como imagen
+    // principal de la galería (Opción A). Si no, se muestra el producto.
+    showingVariantImage.value = !!(initial?.imageUrl)
   }
 }
+
+// Reacciona a la carga (SSR + hidratación + navegación entre productos).
+watch(productData, (p) => {
+  if (p) {
+    error.value = false
+    applyProduct(p)
+    loadRelatedProducts(p.categorySlug, p.id)
+  } else if (!loading.value) {
+    // Solo se marca error cuando la carga terminó y no hay producto.
+    error.value = true
+  }
+}, { immediate: true })
 
 // Cargar productos relacionados
 async function loadRelatedProducts(categorySlug, currentId) {
@@ -1903,7 +1908,6 @@ onMounted(() => {
   }, 30000)
 
   loadProductConfig()
-  loadProduct()
   loadDeliveryConfigFromDB()
 })
 
