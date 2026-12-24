@@ -1967,11 +1967,28 @@ async function compressImageIfNeeded(file) {
   }
 }
 
+// Borra del bucket `product-images` una URL de media que ya no se usa (por
+// ejemplo, la imagen/video anterior al reemplazarlo en una sección). El
+// endpoint solo borra si el archivo ya no está referenciado en la BD.
+async function deleteOldMedia(url) {
+  try {
+    await $fetch('/api/site/delete-media', {
+      method: 'DELETE',
+      body: { url },
+    })
+  } catch (e) {
+    // No bloquear el flujo: si falla, el archivo queda como sobrante y se
+    // puede limpiar después con scripts/cleanup-site-media.mjs.
+    console.warn('No se pudo borrar el media anterior:', e.message)
+  }
+}
+
 async function onMediaUpload(field, event) {
   const file = event.target.files?.[0]
   if (!file) return
   uploadingField.value = field
   ensureContent()
+  const previousUrl = section.value.content?.[field] || ''
   try {
     console.log(`📤 Subiendo media a campo '${field}' (sección ${props.section?.type}, id=${props.section?.id})`)
     const url = await uploadToStorage(file)
@@ -1993,6 +2010,11 @@ async function onMediaUpload(field, event) {
       // (media_url/poster_url), por lo que en bloques como "Imagen + Texto",
       // "Galería" o reseñas la imagen se perdía al recargar.
       await autoSaveSection(`media '${field}'`)
+
+      // Limpiar el archivo anterior para no acumular copias en Storage.
+      if (previousUrl && previousUrl !== url && previousUrl.includes('/product-images/')) {
+        await deleteOldMedia(previousUrl)
+      }
     } else {
       alert('No se pudo subir el archivo')
     }
