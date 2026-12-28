@@ -102,11 +102,22 @@ export default defineEventHandler(async (event) => {
         .filter(v => v.is_active !== false && (v.price != null || p.price != null))
         .map(v => {
           const base = v.price != null ? v.price : p.price
-          return resolvePrice(base, v.compare_at_price, p.discount_percent).price
+          const resolved = resolvePrice(base, v.compare_at_price, p.discount_percent)
+          return { price: resolved.price, compareAtPrice: resolved.compareAtPrice }
         })
-        .filter(n => n != null && Number.isFinite(n) && n >= 0)
-      const priceFrom = pricedVariants.length ? Math.min(...pricedVariants) : (productResolved.price || 0)
-      const hasPriceRange = new Set(pricedVariants).size > 1
+        .filter(r => r.price != null && Number.isFinite(r.price) && r.price >= 0)
+      const priceFrom = pricedVariants.length ? Math.min(...pricedVariants.map(r => r.price)) : (productResolved.price || 0)
+      const hasPriceRange = new Set(pricedVariants.map(r => r.price)).size > 1
+
+      // Precio tachado de la tarjeta: corresponde a la variante más barata (la
+      // que define el "Desde"), para que los descuentos por SKU se vean en home
+      // y catálogo aunque el producto no tenga compare-at general.
+      const minPricedVariant = pricedVariants.length
+        ? pricedVariants.reduce((a, b) => (b.price < a.price ? b : a))
+        : null
+      const compareAtPrice = minPricedVariant?.compareAtPrice != null
+        ? minPricedVariant.compareAtPrice
+        : productResolved.compareAtPrice
 
       const fragrances = variants
         .filter(v => v.fragrance_profiles)
@@ -143,7 +154,7 @@ export default defineEventHandler(async (event) => {
         price: productResolved.price,
         priceFrom,
         hasPriceRange,
-        compareAtPrice: productResolved.compareAtPrice,
+        compareAtPrice,
         isSeasonal: p.is_seasonal,
         category: p.product_categories?.name || '',
         categorySlug: p.product_categories?.slug || '',

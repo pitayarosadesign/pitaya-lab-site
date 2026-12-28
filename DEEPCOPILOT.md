@@ -36,8 +36,8 @@ Eventos cableados:
 - El token solo vive en el servidor: `runtimeConfig.metaCapiToken`.
 
 ### content_ids (IMPORTANTE para anuncios dinámicos)
-- Deben coincidir con el `id` del feed del catálogo: `/api/meta/catalog.json` usa `id: product.sku || product.id`.
-- Por eso todos los eventos mandan `content_ids: [sku || id]`.
+- Deben coincidir con el `id` del feed del catálogo: `/api/meta/catalog.json` emite un item por variante activa (cuando el producto tiene variantes) con `id: variant.sku || product.sku || product.id`; sin variantes usa `product.sku || product.id`.
+- Por eso todos los eventos mandan `content_ids: [sku || id]` (el SKU de la variante cuando existe).
 - Si se agrega un evento nuevo, usar siempre `sku || id` (no el `id` solo).
 
 ### Variables de entorno
