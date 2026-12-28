@@ -74,8 +74,19 @@ export async function generateHeroText(apiKey: string, context: any) {
 }
 
 async function callJson(apiKey: string, userPrompt: string) {
-  const content = await callChat(apiKey, userPrompt)
-  return parseJsonLoose(content)
+  let lastError: any = null
+  // Dos intentos: con response_format json_object el fallo es poco frecuente,
+  // pero de vez en cuando el modelo devuelve JSON con ruido. Un reintento
+  // suele resolverlo sin afectar la UX.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const content = await callChat(apiKey, userPrompt)
+      return parseJsonLoose(content)
+    } catch (e) {
+      lastError = e
+    }
+  }
+  throw lastError
 }
 
 async function callChat(apiKey: string, userPrompt: string) {
@@ -85,8 +96,8 @@ async function callChat(apiKey: string, userPrompt: string) {
       { role: 'system', content: BRAND_SYSTEM },
       { role: 'user', content: userPrompt },
     ],
-    temperature: 0.8,
-    max_tokens: 1200,
+    temperature: 0.6,
+    max_tokens: 1500,
     response_format: { type: 'json_object' },
   }
 
@@ -118,14 +129,30 @@ async function callChat(apiKey: string, userPrompt: string) {
 // romper si el modelo añade ruido.
 function parseJsonLoose(text: string) {
   const cleaned = text.replace(/```json/gi, '').replace(/```/g, '').trim()
+
+  // 1) Intento directo: en modo json_object la respuesta suele ser el objeto puro.
+  try {
+    return JSON.parse(cleaned)
+  } catch (e) {
+    // continuar con la extracción tolerante
+  }
+
+  // 2) Extraer el primer bloque { ... } tolerando texto alrededor.
   const start = cleaned.indexOf('{')
   const end = cleaned.lastIndexOf('}')
   if (start === -1 || end === -1 || end <= start) {
-    throw createError({ statusCode: 502, message: 'Respuesta de IA no válida (sin JSON)' })
+    throw createError({
+      statusCode: 502,
+      message: 'Respuesta de IA no válida (sin JSON): ' + text.slice(0, 300),
+    })
   }
+  const candidate = cleaned.slice(start, end + 1)
   try {
-    return JSON.parse(cleaned.slice(start, end + 1))
+    return JSON.parse(candidate)
   } catch (e) {
-    throw createError({ statusCode: 502, message: 'Respuesta de IA no válida (JSON malformado)' })
+    throw createError({
+      statusCode: 502,
+      message: 'Respuesta de IA no válida (JSON malformado): ' + candidate.slice(0, 300),
+    })
   }
 }
