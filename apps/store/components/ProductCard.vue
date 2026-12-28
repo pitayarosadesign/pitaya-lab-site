@@ -266,6 +266,12 @@ const props = defineProps({
     type: Number,
     default: null
   },
+  // Descuento % explícito del producto (discount_percent). Si llega, el badge
+  // de descuento se muestra aunque el producto no tenga compare-at manual.
+  discountPercent: {
+    type: Number,
+    default: null
+  },
   // Precio mínimo entre variantes (para mostrar "Desde $mín")
   priceFrom: {
     type: Number,
@@ -464,8 +470,12 @@ const effectivePrice = computed(() =>
   props.hasPriceRange && props.priceFrom != null ? Number(props.priceFrom) : Number(props.price)
 )
 
-// % de descuento cuando el precio comparativo supera al precio mostrado.
+// % de descuento mostrado en el badge.
 const discountPercent = computed(() => {
+  // 1) Descuento % explícito del producto (resuelto en el server/cliente).
+  const explicit = Number(props.discountPercent)
+  if (Number.isFinite(explicit) && explicit > 0) return Math.round(explicit)
+  // 2) Fallback: derivar del compare-at vs precio mostrado (descuentos por SKU).
   const comp = Number(props.compareAtPrice)
   const base = effectivePrice.value
   if (!comp || !base || comp <= base) return null

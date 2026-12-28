@@ -23,6 +23,7 @@
           :product-slug="product.slug || product.id"
           :price="product.price"
           :compare-at-price="product.compareAtPrice"
+          :discount-percent="product.discountPercent"
           :price-from="product.priceFrom"
           :has-price-range="product.hasPriceRange"
           :product-id="product.dbId"
@@ -92,6 +93,31 @@ async function loadRecommendedIds() {
   } catch (e) {
     console.warn('Error cargando productos recomendados:', e.message)
     recommendedIds.value = []
+  }
+}
+
+// Resuelve el par { price, compareAtPrice } de un ítem (producto o variante).
+// Espejo de server/utils/discount.ts para poder mostrar precios tachados en el
+// cliente: el home consulta Supabase directo, sin pasar por /api/products.
+function resolveItemPrice(basePrice, compareAtPrice, discountPercent) {
+  const base = Number(basePrice)
+  if (!Number.isFinite(base) || base <= 0) {
+    return { price: null, compareAtPrice: null }
+  }
+
+  const pct = Number(discountPercent)
+  if (!Number.isFinite(pct) || pct <= 0) {
+    const compare = compareAtPrice != null ? Number(compareAtPrice) : NaN
+    return {
+      price: base,
+      compareAtPrice: Number.isFinite(compare) && compare > 0 ? compare : null,
+    }
+  }
+
+  const clamped = Math.min(100, Math.max(0, pct))
+  return {
+    price: Math.round(base * (1 - clamped / 100) * 100) / 100,
+    compareAtPrice: base,
   }
 }
 
@@ -169,24 +195,41 @@ async function loadProducts() {
     let list = (data || []).map(p => {
       const primaryImg = p.product_images?.find(img => img.is_primary) || p.product_images?.[0]
 
-      const pricedVariants = (p.product_variants || [])
-        .filter(v => v.is_active !== false && v.price != null)
-        .map(v => Number(v.price))
-        .filter(n => Number.isFinite(n) && n >= 0)
-      const priceFrom = pricedVariants.length ? Math.min(...pricedVariants) : (Number(p.price) || 0)
-      const hasPriceRange = new Set(pricedVariants).size > 1
+      const variantsRaw = p.product_variants || []
+      const productResolved = resolveItemPrice(p.price, p.compare_at_price, p.discount_percent)
+
+      // Rango de precios entre variantes activas (sobre precios YA resueltos,
+      // con descuento % y compare-at por SKU).
+      const pricedVariants = variantsRaw
+        .filter(v => v.is_active !== false && (v.price != null || p.price != null))
+        .map(v => resolveItemPrice(v.price != null ? v.price : p.price, v.compare_at_price, p.discount_percent))
+        .filter(r => r.price != null && Number.isFinite(r.price) && r.price >= 0)
+      const priceFrom = pricedVariants.length ? Math.min(...pricedVariants.map(r => r.price)) : (productResolved.price || 0)
+      const hasPriceRange = new Set(pricedVariants.map(r => r.price)).size > 1
+
+      // Precio tachado: el de la variante más barata (la que define el "Desde"),
+      // con fallback al compare-at general del producto. Así los descuentos por
+      // SKU se ven en el home aunque el producto no tenga compare-at general.
+      const minPriced = pricedVariants.length
+        ? pricedVariants.reduce((a, b) => (b.price < a.price ? b : a))
+        : null
+      const compareAtPrice = minPriced?.compareAtPrice != null ? minPriced.compareAtPrice : productResolved.compareAtPrice
 
       // Variantes reales para vincular el botón "Agregar" de la tarjeta
-      // (la tarjeta elige la primera activa con stock).
-      const variants = (p.product_variants || []).map(v => ({
-        id: v.id,
-        name: v.name,
-        sku: v.sku || null,
-        price: v.price != null ? Number(v.price) : null,
-        stock: v.stock != null ? Number(v.stock) : null,
-        isActive: v.is_active !== false,
-        imageUrl: v.image_url || null,
-      }))
+      // (la tarjeta elige la primera activa con stock). El precio va ya resuelto
+      // para que el carrito sume el mismo monto que muestra la card.
+      const variants = variantsRaw.map(v => {
+        const resolved = resolveItemPrice(v.price != null ? v.price : p.price, v.compare_at_price, p.discount_percent)
+        return {
+          id: v.id,
+          name: v.name,
+          sku: v.sku || null,
+          price: resolved.price,
+          stock: v.stock != null ? Number(v.stock) : null,
+          isActive: v.is_active !== false,
+          imageUrl: v.image_url || null,
+        }
+      })
 
       return {
         id: p.slug || p.id,
@@ -195,8 +238,9 @@ async function loadProducts() {
         name: p.name,
         subtitle: p.subtitle || '',
         description: p.description || '',
-        price: p.price || 0,
-        compareAtPrice: p.compare_at_price || null,
+        price: productResolved.price ?? 0,
+        compareAtPrice,
+        discountPercent: p.discount_percent != null ? Number(p.discount_percent) : null,
         priceFrom,
         hasPriceRange,
         sku: p.sku || null,
