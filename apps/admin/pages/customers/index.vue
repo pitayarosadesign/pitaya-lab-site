@@ -35,44 +35,83 @@
       <p class="text-xs mt-1">Los clientes aparecerán aquí cuando realicen una compra</p>
     </div>
 
-    <div v-else class="bg-white rounded-xl border border-gray-200 overflow-hidden">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="bg-gray-50 border-b border-gray-200">
-            <tr>
-              <th class="text-left px-6 py-3 font-medium text-gray-500">Cliente</th>
-              <th class="text-left px-6 py-3 font-medium text-gray-500">Email</th>
-              <th class="text-left px-6 py-3 font-medium text-gray-500">Teléfono</th>
-              <th class="text-center px-6 py-3 font-medium text-gray-500">Órdenes</th>
-              <th class="text-right px-6 py-3 font-medium text-gray-500">Total gastado</th>
-              <th class="text-right px-6 py-3 font-medium text-gray-500">Registro</th>
-              <th class="text-center px-6 py-3 font-medium text-gray-500">Acciones</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-100">
-            <tr v-for="customer in customers" :key="customer.id" class="hover:bg-gray-50 transition-colors">
-              <td class="px-6 py-4">
-                <div class="font-medium text-gray-900">{{ customer.first_name || customer.last_name ? `${customer.first_name || ''} ${customer.last_name || ''}`.trim() : '—' }}</div>
-                <div v-if="customer.notes" class="text-xs text-gray-400 mt-0.5">{{ customer.notes }}</div>
-              </td>
-              <td class="px-6 py-4 text-gray-500">{{ customer.email }}</td>
-              <td class="px-6 py-4 text-gray-500">{{ customer.phone || '—' }}</td>
-              <td class="px-6 py-4 text-center text-gray-900 font-medium">{{ customer.total_orders || 0 }}</td>
-              <td class="px-6 py-4 text-right text-gray-900 font-medium">${{ Number(customer.total_spent || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }} MXN</td>
-              <td class="px-6 py-4 text-right text-gray-400 text-xs">
-                {{ new Date(customer.created_at).toLocaleDateString('es-MX') }}
-              </td>
-              <td class="px-6 py-4 text-center">
-                <button
-                  @click="openEdit(customer)"
-                  class="text-xs font-medium text-primary-600 hover:text-primary-700"
-                >
-                  ✏️ Editar
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+    <div v-else class="space-y-4">
+      <div class="flex items-center gap-2 text-sm">
+        <span class="text-gray-500">Newsletter:</span>
+        <button
+          @click="newsletterFilter = 'all'"
+          class="px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors"
+          :class="newsletterFilter === 'all' ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'"
+        >
+          Todos ({{ customers.length }})
+        </button>
+        <button
+          @click="newsletterFilter = 'marketing'"
+          class="px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors"
+          :class="newsletterFilter === 'marketing' ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'"
+        >
+          Con marketing ({{ marketingCount }})
+        </button>
+        <button
+          @click="newsletterFilter = 'unsubscribed'"
+          class="px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors"
+          :class="newsletterFilter === 'unsubscribed' ? 'bg-red-600 text-white border-red-600' : 'bg-white text-red-600 border-red-200 hover:border-red-300'"
+        >
+          Dados de baja ({{ unsubscribedCount }})
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="bg-gray-50 border-b border-gray-200">
+              <tr>
+                <th class="text-left px-6 py-3 font-medium text-gray-500">Cliente</th>
+                <th class="text-left px-6 py-3 font-medium text-gray-500">Email</th>
+                <th class="text-left px-6 py-3 font-medium text-gray-500">Teléfono</th>
+                <th class="text-center px-6 py-3 font-medium text-gray-500">Órdenes</th>
+                <th class="text-right px-6 py-3 font-medium text-gray-500">Total gastado</th>
+                <th class="text-right px-6 py-3 font-medium text-gray-500">Registro</th>
+                <th class="text-center px-6 py-3 font-medium text-gray-500">Newsletter</th>
+                <th class="text-center px-6 py-3 font-medium text-gray-500">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+              <tr v-if="filteredCustomers.length === 0">
+                <td colspan="8" class="px-6 py-8 text-center text-gray-400 text-sm">No hay clientes en este filtro.</td>
+              </tr>
+              <tr v-for="customer in filteredCustomers" :key="customer.id" class="hover:bg-gray-50 transition-colors">
+                <td class="px-6 py-4">
+                  <div class="font-medium text-gray-900">{{ customer.first_name || customer.last_name ? `${customer.first_name || ''} ${customer.last_name || ''}`.trim() : '—' }}</div>
+                  <div v-if="customer.notes" class="text-xs text-gray-400 mt-0.5">{{ customer.notes }}</div>
+                </td>
+                <td class="px-6 py-4 text-gray-500">{{ customer.email }}</td>
+                <td class="px-6 py-4 text-gray-500">{{ customer.phone || '—' }}</td>
+                <td class="px-6 py-4 text-center text-gray-900 font-medium">{{ customer.total_orders || 0 }}</td>
+                <td class="px-6 py-4 text-right text-gray-900 font-medium">${{ Number(customer.total_spent || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }} MXN</td>
+                <td class="px-6 py-4 text-right text-gray-400 text-xs">
+                  {{ new Date(customer.created_at).toLocaleDateString('es-MX') }}
+                </td>
+                <td class="px-6 py-4 text-center">
+                  <span v-if="customer.unsubscribed_at" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200">
+                    Baja {{ formatDate(customer.unsubscribed_at) }}
+                  </span>
+                  <span v-else class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-green-50 text-green-700 border border-green-200">
+                    Activo
+                  </span>
+                </td>
+                <td class="px-6 py-4 text-center">
+                  <button
+                    @click="openEdit(customer)"
+                    class="text-xs font-medium text-primary-600 hover:text-primary-700"
+                  >
+                    ✏️ Editar
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -465,6 +504,16 @@ useSeoMeta({ title: 'Clientes | Panel Administrativo | PITAYA LAB' })
 
 const loading = ref(true)
 const customers = ref([])
+
+// ---------- Filtro newsletter ----------
+const newsletterFilter = ref('all') // 'all' | 'marketing' | 'unsubscribed'
+const unsubscribedCount = computed(() => customers.value.filter(c => c.unsubscribed_at).length)
+const marketingCount = computed(() => customers.value.filter(c => !c.unsubscribed_at).length)
+const filteredCustomers = computed(() => {
+  if (newsletterFilter.value === 'unsubscribed') return customers.value.filter(c => c.unsubscribed_at)
+  if (newsletterFilter.value === 'marketing') return customers.value.filter(c => !c.unsubscribed_at)
+  return customers.value
+})
 
 // ---------- Edición ----------
 const editingCustomer = ref(null)
