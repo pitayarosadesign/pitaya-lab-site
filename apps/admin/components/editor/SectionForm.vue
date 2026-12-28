@@ -81,6 +81,12 @@
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="md:col-span-2 flex items-center justify-between gap-3">
+          <span class="text-xs text-gray-400">El copy del hero (título, subtítulo, badge y botones) puede generarse con IA y luego editarse.</span>
+          <button type="button" @click="generateHeroCopy" :disabled="generatingCopy" class="shrink-0 px-3 py-1.5 rounded-lg border border-primary-200 bg-primary-50 text-primary-700 text-xs font-medium hover:bg-primary-100 transition-colors disabled:opacity-50">
+            {{ generatingCopy ? 'Generando...' : '✨ Generar copy' }}
+          </button>
+        </div>
         <div class="md:col-span-2">
           <label class="block text-sm font-medium text-gray-700 mb-1">Título principal</label>
           <textarea v-model="section.content.title" rows="3" class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm" />
@@ -1489,6 +1495,35 @@ const categories = ref([])
 const config = useRuntimeConfig()
 // Dominio canónico del store en producción (donde vive /images/...).
 const STORE_ORIGIN_FALLBACK = 'https://www.pitayalab.com.mx'
+
+const generatingCopy = ref(false)
+
+async function generateHeroCopy() {
+  ensureContent()
+  generatingCopy.value = true
+  try {
+    const res = await $fetch('/api/ai/generate-text', {
+      method: 'POST',
+      body: {
+        task: 'hero',
+        context: {
+          page: section.value.page || 'home',
+          type: section.value.type || 'hero',
+          current: section.value.content,
+        },
+      },
+    })
+    if (res && typeof res === 'object') {
+      section.value.content = { ...section.value.content, ...res }
+      await autoSaveSection('copy generado por IA')
+      alert('✨ Copy generado y guardado. Revisa y ajusta si hace falta.')
+    }
+  } catch (e) {
+    alert('Error al generar el copy: ' + (e.data?.message || e.message))
+  } finally {
+    generatingCopy.value = false
+  }
+}
 
 function resolvePreviewSrc(url) {
   if (!url) return url

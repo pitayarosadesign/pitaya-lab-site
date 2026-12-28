@@ -46,6 +46,8 @@ export default defineNuxtConfig({
     enviaFulfillmentEnabled: process.env.ENVIA_FULFILLMENT_ENABLED || 'false',
     // 🔐 Token compartido con el store para proteger /api/admin/*
     adminApiToken: process.env.ADMIN_API_TOKEN || '',
+    // 🤖 IA para redacción de textos (DeepSeek, OpenAI-compatible)
+    deepseekApiKey: process.env.DEEPSEEK_API_KEY || '',
   },
 
   modules: [],

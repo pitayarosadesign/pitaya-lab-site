@@ -186,7 +186,7 @@
 
             <!-- Descripción larga -->
             <div v-if="product.longDescription" class="bg-earth-50 rounded-2xl p-5 mb-6">
-              <p class="text-sm text-earth-600 leading-relaxed">
+              <p class="text-sm text-earth-600 leading-relaxed whitespace-pre-line">
                 {{ product.longDescription }}
               </p>
             </div>

@@ -99,6 +99,12 @@
           <label class="block text-sm font-medium text-gray-700 mb-1">Descripción larga</label>
           <textarea v-model="form.long_description" rows="4" placeholder="Descripción detallada para la página del producto. Déjalo vacío para ocultarlo." class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all" />
           <p class="text-xs text-gray-400 mt-1">Se muestra en la página del producto. Vacío = no se muestra.</p>
+          <div class="flex items-center gap-3 pt-1">
+            <button type="button" @click="generateTexts" :disabled="generatingTexts" class="flex items-center gap-2 px-4 py-2 rounded-lg border border-primary-200 bg-primary-50 text-primary-700 text-sm font-medium hover:bg-primary-100 transition-colors disabled:opacity-50">
+              {{ generatingTexts ? 'Generando...' : '✨ Generar textos con IA' }}
+            </button>
+            <span class="text-xs text-gray-400">Rellena subtítulo, descripción y descripción larga a partir del nombre y los aromas. Revisa antes de guardar.</span>
+          </div>
         </div>
       </div>
 
@@ -401,6 +407,7 @@ const route = useRoute()
 const product = ref(null)
 const loading = ref(true)
 const saving = ref(false)
+const generatingTexts = ref(false)
 const fileInput = ref(null)
 
 const form = reactive({
@@ -592,6 +599,50 @@ async function loadProduct() {
     console.error('Error:', e)
   } finally {
     loading.value = false
+  }
+}
+
+async function generateTexts() {
+  if (!form.name?.trim()) {
+    alert('Primero escribe el nombre del producto')
+    return
+  }
+  generatingTexts.value = true
+  try {
+    // Aromas resueltos desde las dimensiones tipo "Aroma" y desde las
+    // etiquetas de combinación ya definidas en el editor de variantes.
+    const scentIds = (variantDimensions.value || [])
+      .filter(d => d?.type === 'Aroma' && Array.isArray(d.scentIds))
+      .flatMap(d => d.scentIds)
+    const scentNames = scentIds
+      .map(id => allScents.value.find(s => s.id === id)?.name)
+      .filter(Boolean)
+    const comboNames = Object.keys(variantComboMeta.value || {})
+    const scents = [...new Set([...scentNames, ...comboNames])]
+
+    const res = await $fetch('/api/ai/generate-text', {
+      method: 'POST',
+      body: {
+        task: 'product',
+        context: {
+          name: form.name,
+          category: categories.value.find(c => c.slug === form.category)?.name || '',
+          badge: form.badge,
+          sales_channel: form.sales_channel,
+          pack_label: form.pack_label,
+          scents,
+        },
+      },
+    })
+
+    if (res?.subtitle) form.subtitle = res.subtitle
+    if (res?.description) form.description = res.description
+    if (res?.long_description) form.long_description = res.long_description
+    alert('✨ Textos generados. Revísalos y guarda los cambios.')
+  } catch (e) {
+    alert('Error al generar textos: ' + (e.data?.message || e.message))
+  } finally {
+    generatingTexts.value = false
   }
 }
 
