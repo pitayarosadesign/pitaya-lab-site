@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mockup · Guía de Aromas — PITAYA LAB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --primary-50:#f0fdf4; --primary-100:#dcfce7; --primary-200:#bbf7d0; --primary-300:#86efac;
+    --primary-400:#4ade80; --primary-500:#22c55e; --primary-600:#16a34a; --primary-700:#15803d; --primary-800:#166534;
+    --amber-50:#fffbeb; --amber-100:#fef3c7; --amber-200:#fde68a; --amber-400:#fbbf24; --amber-500:#f59e0b; --amber-600:#d97706; --amber-700:#b45309;
+    --earth-50:#faf8f5; --earth-100:#f0ece4; --earth-200:#e0d7c8; --earth-300:#ccbda4; --earth-400:#b8a080;
+    --earth-500:#a88a66; --earth-600:#9a7654; --earth-700:#815f46; --earth-800:#6a4e3e; --earth-900:#584236;
+    --font-sans:'Inter',system-ui,sans-serif;
+    --font-serif:'Playfair Display',Georgia,serif;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:var(--font-sans); color:var(--earth-900); background:linear-gradient(135deg,var(--primary-50) 0%,var(--amber-100) 50%,var(--earth-50) 100%); -webkit-font-smoothing:antialiased; }
+  h1,h2,h3 { font-family:var(--font-serif); margin:0; }
+  a { text-decoration:none; }
+  button { font-family:inherit; }
+
+  .container { max-width:1100px; margin:0 auto; padding:0 20px; }
+
+  /* ── Barra de anotación del mockup ── */
+  .annot { background:var(--earth-900); color:#f0ece4; text-align:center; font-size:12.5px; padding:8px 16px; letter-spacing:.2px; }
+  .annot b { color:#fcd34d; font-weight:600; }
+
+  /* ── Header ── */
+  .hero { background:linear-gradient(180deg,var(--primary-50),#fff); padding:64px 0 48px; text-align:center; }
+  .hero-badge { display:inline-block; color:var(--primary-600); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.12em; }
+  .hero h1 { font-size:clamp(34px,5vw,52px); font-weight:700; margin:12px 0 16px; color:var(--earth-900); }
+  .hero h1 span { background:linear-gradient(90deg,var(--primary-600),var(--amber-500)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hero p { max-width:640px; margin:0 auto; color:var(--earth-600); font-size:17px; line-height:1.6; }
+
+  /* ── Selector de vista (sticky) ── */
+  .seg { position:sticky; top:0; z-index:30; background:rgba(255,255,255,.86); backdrop-filter:blur(10px); border-bottom:1px solid var(--earth-100); }
+  .seg-inner { display:flex; justify-content:center; padding:12px 20px; }
+  .seg-pill { display:inline-flex; gap:4px; background:var(--earth-50); border:1px solid var(--earth-200); border-radius:999px; padding:4px; }
+  .seg-btn { border:none; background:transparent; padding:9px 20px; border-radius:999px; font-weight:600; font-size:14px; color:var(--earth-600); cursor:pointer; transition:.2s; white-space:nowrap; }
+  .seg-btn.active { background:var(--primary-600); color:#fff; box-shadow:0 4px 14px rgba(22,163,74,.28); }
+  .seg-new { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; background:var(--amber-400); color:#fff; border-radius:999px; padding:2px 7px; margin-left:6px; vertical-align:1px; }
+  .seg-btn.active .seg-new { background:#fff; color:var(--amber-600); }
+
+  /* ── Chips de familia ── */
+  .chips { display:flex; gap:8px; overflow-x:auto; padding:16px 0 4px; }
+  .chip { flex-shrink:0; display:inline-flex; align-items:center; gap:6px; padding:7px 16px; border-radius:999px; font-size:14px; font-weight:500; color:var(--earth-600); background:#fff; border:1px solid var(--earth-200); transition:.2s; }
+  .chip span { opacity:.7; font-size:12px; }
+  .chip:hover { border-color:var(--primary-300); color:var(--primary-700); }
+
+  /* ── Secciones ── */
+  .section { padding:40px 0 8px; }
+  .section-head { margin-bottom:22px; }
+  .section-head h2 { font-size:clamp(24px,3vw,30px); font-weight:700; color:var(--earth-900); }
+  .section-head p { color:var(--earth-500); margin:6px 0 0; font-size:14px; }
+  .type-chip { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; padding:5px 12px; border-radius:999px; margin-bottom:12px; }
+
+  /* Acentos por tipo de inspiración */
+  .t-hotel    { --t:#b45309; --t-bg:#fef3c7; --t-border:#fcd34d; --t-grad:linear-gradient(135deg,#fcd34d,#f59e0b); }
+  .t-spa      { --t:#3f7d5c; --t-bg:#e8f1ec; --t-border:#b9d8c7; --t-grad:linear-gradient(135deg,#8fbfa3,#5b8f72); }
+  .t-destino  { --t:#2f6f8f; --t-bg:#e4f0f5; --t-border:#b7d9e8; --t-grad:linear-gradient(135deg,#7fc4dd,#4a90b4); }
+  .t-concepto { --t:#6d5ba6; --t-bg:#efebf8; --t-border:#d3c9ec; --t-grad:linear-gradient(135deg,#b7a9e0,#8d7bc4); }
+
+  /* ── Grid ── */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(258px,1fr)); gap:20px; }
+
+  /* ── Tarjetas de aroma ── */
+  .card { background:#fff; border:1px solid var(--earth-100); border-radius:20px; overflow:hidden; display:flex; flex-direction:column; transition:.25s; }
+  .card:hover { transform:translateY(-4px); box-shadow:0 18px 40px rgba(88,66,54,.12); border-color:var(--primary-200); }
+  .card-media { position:relative; aspect-ratio:4/3; background:linear-gradient(135deg,var(--primary-100),var(--amber-100)); overflow:hidden; }
+  .card-media img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .card-emoji { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:54px; }
+  .card-body { padding:18px; display:flex; flex-direction:column; flex:1; gap:10px; }
+  .row-between { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+  .card-body h3 { font-size:19px; font-weight:700; color:var(--earth-900); }
+  .sub { color:var(--earth-500); font-size:13px; margin:0; }
+  .exp { color:var(--earth-600); font-size:13.5px; line-height:1.55; margin:0; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+
+  .tiny-badge { flex-shrink:0; display:inline-flex; align-items:center; padding:3px 8px; border-radius:999px; background:var(--amber-100); color:var(--amber-700); font-size:10px; font-weight:600; }
+  .family-pill { flex-shrink:0; display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; background:var(--primary-50); border:1px solid var(--primary-100); color:var(--primary-700); font-size:11px; font-weight:600; white-space:nowrap; }
+
+  .insp-badge { position:absolute; top:12px; left:12px; display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:600; background:var(--t-bg); color:var(--t); border:1px solid var(--t-border); box-shadow:0 4px 12px rgba(0,0,0,.08); }
+  .insp-badge--flat { position:static; }
+
+  .notes { display:flex; flex-wrap:wrap; gap:6px; }
+  .note { display:inline-flex; align-items:baseline; gap:5px; padding:4px 8px; border-radius:8px; background:var(--primary-50); border:1px solid var(--primary-100); font-size:11px; color:var(--earth-700); }
+  .note b { color:var(--primary-700); text-transform:uppercase; font-size:10px; letter-spacing:.03em; }
+
+  .actions { margin-top:auto; display:flex; gap:8px; padding-top:6px; }
+  .btn-primary { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:11px 14px; border-radius:12px; background:var(--primary-600); color:#fff; font-size:13.5px; font-weight:600; transition:.2s; }
+  .btn-primary:hover { background:var(--primary-700); }
+  .btn-ghost { padding:11px 14px; border-radius:12px; border:1px solid var(--earth-200); background:#fff; color:var(--earth-700); font-size:13.5px; font-weight:500; cursor:pointer; transition:.2s; }
+  .btn-ghost:hover { border-color:var(--primary-300); color:var(--primary-700); }
+
+  /* ── Banda editorial "mood" ── */
+  .mood-band { display:grid; grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); gap:16px; padding:8px 0 4px; }
+  .mood { position:relative; overflow:hidden; background:#fff; border:1px solid var(--earth-100); border-radius:20px; padding:22px 20px; cursor:pointer; transition:.25s; }
+  .mood::before { content:''; position:absolute; top:0; left:0; right:0; height:6px; background:var(--t-grad); }
+  .mood:hover { transform:translateY(-4px); box-shadow:0 16px 34px rgba(88,66,54,.12); }
+  .mood-emoji { display:inline-flex; align-items:center; justify-content:center; width:52px; height:52px; border-radius:16px; font-size:26px; background:var(--t-bg); margin-bottom:14px; }
+  .mood h3 { font-size:20px; font-weight:700; color:var(--earth-900); }
+  .mood-count { margin:6px 0 0; font-size:12.5px; font-weight:600; color:var(--t); }
+  .mood-copy { margin:10px 0 0; font-size:13px; line-height:1.5; color:var(--earth-600); }
+  .mood-cta { display:inline-block; margin-top:14px; font-size:13px; font-weight:600; color:var(--t); }
+
+  /* ── Modal ── */
+  .modal-overlay { display:none; position:fixed; inset:0; z-index:80; background:rgba(0,0,0,.5); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:16px; }
+  .modal { background:#fff; border-radius:24px; max-width:660px; width:100%; max-height:92vh; overflow:auto; box-shadow:0 30px 80px rgba(0,0,0,.35); animation:pop .22s ease-out; }
+  @keyframes pop { from { opacity:0; transform:scale(.96) translateY(10px); } to { opacity:1; transform:none; } }
+  .modal-media { position:relative; aspect-ratio:16/9; background:linear-gradient(135deg,var(--primary-100),var(--amber-100)); overflow:hidden; }
+  .modal-media img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .modal-media-overlay { position:absolute; inset:0; background:linear-gradient(180deg,transparent 20%,rgba(0,0,0,.55)); }
+  .modal-close { position:absolute; top:14px; right:14px; z-index:3; width:36px; height:36px; border-radius:999px; border:none; background:rgba(255,255,255,.92); color:var(--earth-700); font-size:16px; cursor:pointer; }
+  .modal-media-text { position:absolute; left:22px; right:22px; bottom:18px; z-index:2; color:#fff; }
+  .modal-media-text h2 { font-size:26px; font-weight:700; }
+  .modal-media-text p { margin:4px 0 0; font-size:13.5px; color:rgba(255,255,255,.9); }
+  .modal-body { padding:22px; display:flex; flex-direction:column; gap:14px; }
+  .modal-exp { color:var(--earth-700); line-height:1.6; margin:0; font-size:14.5px; }
+  .products { display:flex; flex-wrap:wrap; gap:8px; }
+  .product { display:inline-flex; align-items:center; gap:9px; padding:8px 10px; border-radius:12px; background:var(--earth-50); border:1px solid var(--earth-100); }
+  .product-thumb { display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:9px; background:var(--earth-100); }
+  .product b { display:block; font-size:12.5px; color:var(--earth-800); }
+  .product small { display:block; font-size:11px; color:var(--earth-400); margin-top:1px; }
+  .modal-products-title { font-size:13px; font-weight:600; color:var(--earth-800); margin:0; }
+  .btn-block { width:100%; }
+
+  .hint { font-size:12.5px; color:var(--earth-400); text-align:center; padding:4px 0 20px; }
+</style>
+</head>
+<body id="inicio">
+
+  <div class="annot">
+    <b>MOCKUP</b> · Propuesta de rediseño de <b>/aromas</b> · cambia de vista con el selector de abajo · los aromas son ilustrativos, las fotos se cargan desde <b>apps/store/public/images/scents/</b>
+  </div>
+
+  <!-- Header -->
+  <header class="hero">
+    <div class="container">
+      <span class="hero-badge">Explora por aroma</span>
+      <h1>Encuentra tu <span>Aroma</span></h1>
+      <p>Cada aroma tiene su propia historia. Descubre su familia olfativa, su inspiración, sus notas y en qué productos puedes llevarlo.</p>
+    </div>
+  </header>
+
+  <!-- Selector de vista -->
+  <nav class="seg">
+    <div class="seg-inner">
+      <div class="seg-pill">
+        <button class="seg-btn" data-view="familia" onclick="setView('familia')">🌸 Por familia</button>
+        <button class="seg-btn active" data-view="inspiracion" onclick="setView('inspiracion')">✨ Por inspiración<span class="seg-new">Nuevo</span></button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+
+    <!-- ══ VISTA 1 · Por familia (estado actual, conservado) ══ -->
+    <section id="view-familia" style="display:none;">
+      <div class="chips" id="familyChips"></div>
+      <p class="hint">Vista actual: agrupa por familia olfativa. La inspiración sigue siendo solo un mini-badge ✨ en la tarjeta.</p>
+      <div id="familySections"></div>
+    </section>
+
+    <!-- ══ VISTA 2 · Por inspiración (PROPUESTA) ══ -->
+    <section id="view-inspiracion">
+      <div class="section" style="padding-top:20px;">
+        <div class="section-head">
+          <h2>Explora por inspiración</h2>
+          <p>La historia detrás de cada fragancia. Toca una tarjeta para ver sus aromas.</p>
+        </div>
+        <div class="mood-band" id="moodBand"></div>
+      </div>
+      <div id="inspSections"></div>
+    </section>
+
+  </main>
+
+  <!-- Modal de detalle -->
+  <div class="modal-overlay" id="modal" onclick="if(event.target===this)closeModal()">
+    <div class="modal" id="modalBody"></div>
+  </div>
+
+<script>
+  // Datos de ejemplo. `tipo` es el campo NUEVO propuesto (inspiracion_tipo).
+  // `ref` es el valor actual del campo `inspiracion` (texto libre).
+  const FAMILIES = {
+    floral:{label:'Floral',emoji:'🌸'}, oriental:{label:'Oriental',emoji:'✨'},
+    amaderada:{label:'Amaderada',emoji:'🪵'}, citrica:{label:'Cítrica',emoji:'🍋'}
+  };
+  const TYPES = {
+    hotel:{label:'Hoteles & Resorts', emoji:'🏨', badge:'🏨 Hotel', copy:'La hospitalidad de lujo convertida en fragancia.'},
+    spa:{label:'Spas & Bienestar', emoji:'🧖', badge:'🧖 Spa', copy:'Rituales de calma y maderas sagradas.'},
+    destino:{label:'Destinos', emoji:'🏝️', badge:'🏝️ Destino', copy:'Lugares que se llevan en la memoria olfativa.'},
+    concepto:{label:'Conceptos', emoji:'💭', badge:'💭 Concepto', copy:'Historias e ideas traducidas a aroma.'}
+  };
+  const PRODUCTS = [
+    { name:'Vela de Soya Artesanal', price:'$349 MXN' },
+    { name:'Aceite Aromático 100 ml', price:'$299 MXN' },
+    { name:'Bruma Aromática 225 ml', price:'$249 MXN' }
+  ];
+  const IMG = '../apps/store/public/images/scents/';
+  const AROMAS = [
+    { id:'xcaret', name:'Xcaret', ref:'Hotel Xcaret', tipo:'hotel', familia:'oriental', emoji:'🏝️', img:IMG+'aroma-xcaret.png',
+      sub:'Resort tropical', exp:'Brisa marina, flor de mayo y un fondo ámbar que evoca el lujo discreto del Caribe mexicano.',
+      notas:[['SAL','Cítricos, brisa marina'],['COR','Flor de mayo, jazmín'],['FONDO','Ámbar, maderas']] },
+    { id:'vidanta', name:'Vidanta', ref:'Grupo Vidanta', tipo:'hotel', familia:'oriental', emoji:'🌅', img:IMG+'aroma-vidanta.png',
+      sub:'Ocaso en la riviera', exp:'Tuberosa, ylang y vainilla: la calidez dorada de un atardecer sobre la bahía.',
+      notas:[['SAL','Bergamota, mandarina'],['COR','Tuberosa, ylang'],['FONDO','Vainilla, sándalo']] },
+    { id:'westin', name:'Westin Oasis', ref:'Westin Hotels', tipo:'hotel', familia:'citrica', emoji:'🍃',
+      sub:'Frescura de lobby', exp:'Una bienvenida luminosa y limpia: cítricos, eucalipto y maderas blancas serenas.',
+      notas:[['SAL','Limón, eucalipto'],['COR','Verde, menta'],['FONDO','Musgo, madera blanca']] },
+    { id:'palosanto', name:'Palo Santo', ref:'Ritual de spa', tipo:'spa', familia:'amaderada', emoji:'🪵',
+      sub:'Madera sagrada', exp:'El humo dulce del palo santo en un ritual de limpieza: profundo, envolvente y meditativo.',
+      notas:[['SAL','Incienso, pimienta'],['COR','Cedro, palo santo'],['FONDO','Ámbar, vetiver']] },
+    { id:'jazmin', name:'Jazmín Blanco', ref:'Spa & bienestar', tipo:'spa', familia:'floral', emoji:'🌸', img:IMG+'aroma-jazmin-blanco.png',
+      sub:'Pureza floral', exp:'Pétalos de jazmín y neroli en una estancia en calma, como toallas tibias y luz suave.',
+      notas:[['SAL','Petitgrain, bergamota'],['COR','Jazmín, neroli'],['FONDO','Almizcle, maderas suaves']] },
+    { id:'solara', name:'Solara', ref:'Costa del Pacífico', tipo:'destino', familia:'floral', emoji:'☀️', img:IMG+'aroma-solara.png',
+      sub:'Sol y sal', exp:'Coco, frangipani y vainilla: la piel tibia después de un día de playa.',
+      notas:[['SAL','Coco, cítricos'],['COR','Frangipani, monoi'],['FONDO','Vainilla, ámbar']] },
+    { id:'eden', name:'Maderas del Edén', ref:'Concepto botánico', tipo:'concepto', familia:'amaderada', emoji:'🌿',
+      sub:'Jardín profundo', exp:'Un bosque húmedo tras la lluvia: hojas verdes, cedro y un dejo de musgo.',
+      notas:[['SAL','Hojas verdes, ciprés'],['COR','Cedro, roble'],['FONDO','Cuero, musgo']] }
+  ];
+
+  const byFam = key => AROMAS.filter(a => a.familia === key);
+  const byType = key => AROMAS.filter(a => a.tipo === key);
+
+  function notesHtml(a){ return a.notas.map(n=>`<span class="note"><b>${n[0]}</b>${n[1]}</span>`).join(''); }
+
+  // Tarjeta "estado actual" (vista por familia): inspiración como mini-badge
+  function cardCurrent(a){
+    const fam = FAMILIES[a.familia];
+    const img = a.img ? `<img src="${a.img}" loading="lazy" onerror="this.style.display='none'" alt="">` : '';
+    return `
+    <article class="card">
+      <div class="card-media"><span class="card-emoji">${a.emoji}</span>${img}</div>
+      <div class="card-body">
+        <div class="row-between"><h3>${a.name}</h3>${a.ref?`<span class="tiny-badge">✨ ${a.ref}</span>`:''}</div>
+        <p class="sub">${a.sub}</p>
+        <div class="notes">${notesHtml(a)}</div>
+        <div class="actions">
+          <a class="btn-primary" href="#inicio">Ver productos (${PRODUCTS.length})</a>
+          <button class="btn-ghost" onclick="openModal('${a.id}')">Detalle</button>
+        </div>
+      </div>
+    </article>`;
+  }
+
+  // Tarjeta PROPUESTA (vista por inspiración): inspiración protagonista
+  function cardNew(a){
+    const t = TYPES[a.tipo], fam = FAMILIES[a.familia];
+    const img = a.img ? `<img src="${a.img}" loading="lazy" onerror="this.style.display='none'" alt="">` : '';
+    return `
+    <article class="card">
+      <div class="card-media">
+        <span class="card-emoji">${a.emoji}</span>${img}
+        <span class="insp-badge t-${a.tipo}">${t.badge} · ${a.ref}</span>
+      </div>
+      <div class="card-body">
+        <div class="row-between"><h3>${a.name}</h3><span class="family-pill">${fam.emoji} ${fam.label}</span></div>
+        <p class="sub">${a.sub}</p>
+        <p class="exp">${a.exp}</p>
+        <div class="notes">${notesHtml(a)}</div>
+        <div class="actions">
+          <a class="btn-primary" href="#inicio">Ver productos (${PRODUCTS.length})</a>
+          <button class="btn-ghost" onclick="openModal('${a.id}')">Detalle</button>
+        </div>
+      </div>
+    </article>`;
+  }
+
+  function renderFamily(){
+    const order = ['floral','oriental','amaderada','citrica'];
+    document.getElementById('familyChips').innerHTML = order
+      .filter(k => byFam(k).length)
+      .map(k => `<a class="chip" href="#fam-${k}">${FAMILIES[k].emoji} ${FAMILIES[k].label} <span>(${byFam(k).length})</span></a>`).join('');
+    document.getElementById('familySections').innerHTML = order
+      .filter(k => byFam(k).length)
+      .map(k => `
+        <div class="section" id="fam-${k}">
+          <div class="section-head"><h2>${FAMILIES[k].emoji} ${FAMILIES[k].label}</h2><p>${byFam(k).length} ${byFam(k).length===1?'aroma':'aromas'}</p></div>
+          <div class="grid">${byFam(k).map(cardCurrent).join('')}</div>
+        </div>`).join('');
+  }
+
+  function renderInspiration(){
+    const order = ['hotel','spa','destino','concepto'];
+    document.getElementById('moodBand').innerHTML = order
+      .filter(k => byType(k).length)
+      .map(k => `
+        <div class="mood t-${k}" onclick="document.getElementById('sec-${k}').scrollIntoView({behavior:'smooth'})">
+          <span class="mood-emoji">${TYPES[k].emoji}</span>
+          <h3>${TYPES[k].label}</h3>
+          <p class="mood-count">${byType(k).length} ${byType(k).length===1?'aroma':'aromas'}</p>
+          <p class="mood-copy">${TYPES[k].copy}</p>
+          <span class="mood-cta">Explorar →</span>
+        </div>`).join('');
+    document.getElementById('inspSections').innerHTML = order
+      .filter(k => byType(k).length)
+      .map(k => `
+        <div class="section" id="sec-${k}">
+          <div class="section-head">
+            <span class="type-chip t-${k}">${TYPES[k].emoji} ${TYPES[k].label}</span>
+            <h2>${TYPES[k].label}</h2>
+            <p>${TYPES[k].copy}</p>
+          </div>
+          <div class="grid">${byType(k).map(cardNew).join('')}</div>
+        </div>`).join('');
+  }
+
+  function setView(v){
+    document.getElementById('view-familia').style.display = v==='familia' ? '' : 'none';
+    document.getElementById('view-inspiracion').style.display = v==='inspiracion' ? '' : 'none';
+    document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.view===v));
+  }
+
+  function openModal(id){
+    const a = AROMAS.find(x => x.id===id); if(!a) return;
+    const t = TYPES[a.tipo], fam = FAMILIES[a.familia];
+    const img = a.img ? `<img src="${a.img}" onerror="this.style.display='none'" alt="">` : '';
+    document.getElementById('modalBody').innerHTML = `
+      <div class="modal-media">
+        <span class="card-emoji">${a.emoji}</span>${img}
+        <div class="modal-media-overlay"></div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+        <div class="modal-media-text">
+          <span class="insp-badge insp-badge--flat t-${a.tipo}">${t.badge} · ${a.ref}</span>
+          <h2>${a.name}</h2><p>${a.sub}</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <span class="family-pill" style="align-self:flex-start">${fam.emoji} ${fam.label}</span>
+        <p class="modal-exp">${a.exp}</p>
+        <div class="notes">${notesHtml(a)}</div>
+        <p class="modal-products-title">Disponible en ${PRODUCTS.length} productos:</p>
+        <div class="products">${PRODUCTS.map(p=>`<span class="product"><span class="product-thumb">📦</span><span><b>${p.name}</b><small>${p.price}</small></span></span>`).join('')}</div>
+        <a class="btn-primary btn-block" href="#inicio">Ver todos los productos →</a>
+      </div>`;
+    document.getElementById('modal').style.display = 'flex';
+  }
+  function closeModal(){ document.getElementById('modal').style.display = 'none'; }
+
+  renderFamily();
+  renderInspiration();
+  setView('inspiracion');
+</script>
+</body>
+</html>

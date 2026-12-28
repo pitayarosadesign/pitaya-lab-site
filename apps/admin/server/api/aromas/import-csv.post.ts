@@ -4,7 +4,7 @@ import { parse } from 'csv-parse/sync'
 // POST /api/aromas/import-csv
 // Importa (upsert por `slug`) el catálogo de aromas desde CSV.
 // Columnas esperadas (header):
-//   name | slug | subtitle | experience | notes | inspiracion | image_url | olfactive_family | collection_tag | is_active
+//   name | slug | subtitle | experience | notes | inspiracion | inspiracion_tipo | image_url | olfactive_family | collection_tag | is_active
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
   const body = await readBody(event)
@@ -27,6 +27,7 @@ export default defineEventHandler(async (event) => {
     }
 
     const FAMILIAS = new Set(['floral', 'oriental', 'amaderada', 'citrica'])
+    const TIPOS = new Set(['hotel', 'spa', 'destino', 'concepto'])
     const results = { imported: 0, updated: 0, errors: [], total: records.length }
 
     const slugify = (s) =>
@@ -47,6 +48,11 @@ export default defineEventHandler(async (event) => {
           throw new Error(`Fila ${rowNum}: olfactive_family debe ser una de floral|oriental|amaderada|citrica (recibí "${family}")`)
         }
 
+        const tipo = (row.inspiracion_tipo || '').trim().toLowerCase()
+        if (tipo && !TIPOS.has(tipo)) {
+          throw new Error(`Fila ${rowNum}: inspiracion_tipo debe ser una de hotel|spa|destino|concepto (recibí "${tipo}")`)
+        }
+
         const payload = {
           name,
           slug,
@@ -54,6 +60,7 @@ export default defineEventHandler(async (event) => {
           experience: (row.experience || '').trim() || null,
           notes: (row.notes || '').trim() || null,
           inspiracion: (row.inspiracion || '').trim() || null,
+          inspiracion_tipo: tipo || null,
           image_url: (row.image_url || '').trim() || null,
           olfactive_family: family || null,
           collection_tag: (row.collection_tag || '').trim() || null,

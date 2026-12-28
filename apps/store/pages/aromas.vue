@@ -23,13 +23,35 @@
       </div>
     </section>
 
-    <!-- Chips de familia olfativa (navegación por anclas) -->
+    <!-- Selector de vista (familia / inspiración) + chips de familia -->
     <div
-      v-if="config.blocks.families.enabled && familyGroups.length > 1"
+      v-if="hasInspirations || (config.blocks.families.enabled && familyGroups.length > 1)"
       class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-earth-100"
     >
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center gap-2 overflow-x-auto py-3">
+        <!-- Selector de vista (solo si hay aromas con inspiración) -->
+        <div v-if="hasInspirations" class="flex items-center justify-center py-3">
+          <div class="inline-flex items-center gap-1 bg-earth-50 border border-earth-200 rounded-full p-1">
+            <button
+              type="button"
+              @click="activeView = 'familia'"
+              class="px-4 py-1.5 rounded-full text-sm font-semibold transition-colors whitespace-nowrap"
+              :class="activeView === 'familia' ? 'bg-primary-600 text-white shadow' : 'text-earth-600 hover:text-primary-700'"
+            >🌸 Por familia</button>
+            <button
+              type="button"
+              @click="activeView = 'inspiracion'"
+              class="px-4 py-1.5 rounded-full text-sm font-semibold transition-colors whitespace-nowrap"
+              :class="activeView === 'inspiracion' ? 'bg-primary-600 text-white shadow' : 'text-earth-600 hover:text-primary-700'"
+            >✨ Por inspiración</button>
+          </div>
+        </div>
+
+        <!-- Chips de familia (solo en la vista familia) -->
+        <div
+          v-if="activeView === 'familia' && config.blocks.families.enabled && familyGroups.length > 1"
+          class="flex items-center gap-2 overflow-x-auto py-3"
+        >
           <a
             v-for="g in familyGroups"
             :key="g.key"
@@ -44,6 +66,7 @@
 
     <!-- Secciones por familia -->
     <section
+      v-show="activeView === 'familia'"
       v-for="g in familyGroups"
       :id="`familia-${g.key}`"
       :key="g.key"
@@ -133,6 +156,130 @@
         </div>
       </div>
     </section>
+
+    <!-- Secciones por inspiración (vista "Por inspiración") -->
+    <div v-if="config.blocks.inspirations.enabled" v-show="activeView === 'inspiracion'">
+      <!-- Banda editorial: tarjetas "mood" -->
+      <section class="pt-10 pb-4">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="max-w-3xl">
+            <h2 class="text-2xl md:text-3xl font-serif font-bold text-earth-900">Explora por inspiración</h2>
+            <p class="text-earth-500 mt-2">La historia detrás de cada fragancia. Toca una tarjeta para ver sus aromas.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+            <a
+              v-for="g in inspirationGroups"
+              :key="g.key"
+              :href="`#insp-${g.key}`"
+              class="group relative overflow-hidden bg-white rounded-3xl border border-earth-100 p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+            >
+              <span class="absolute top-0 left-0 right-0 h-1.5" :class="inspirationStyle(g.key).bar"></span>
+              <span class="inline-flex items-center justify-center w-12 h-12 rounded-2xl text-2xl mb-4" :class="inspirationStyle(g.key).badge">{{ g.emoji }}</span>
+              <h3 class="font-serif font-bold text-lg text-earth-900">{{ g.label }}</h3>
+              <p class="text-xs font-semibold mt-1" :class="inspirationStyle(g.key).text">{{ g.aromas.length }} {{ g.aromas.length === 1 ? 'aroma' : 'aromas' }}</p>
+              <p class="text-sm text-earth-600 leading-relaxed mt-2">{{ inspirationCopy(g.key) }}</p>
+              <span class="inline-block mt-3 text-sm font-semibold" :class="inspirationStyle(g.key).text">Explorar →</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Una sección por tipo de inspiración -->
+      <section
+        v-for="g in inspirationGroups"
+        :id="`insp-${g.key}`"
+        :key="g.key"
+        class="py-12 scroll-mt-24 border-t border-earth-100"
+      >
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="flex items-end justify-between mb-8">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold mb-3" :class="inspirationStyle(g.key).badge">
+                {{ g.emoji }} {{ g.label }}
+              </span>
+              <h2 class="text-2xl md:text-3xl font-serif font-bold text-earth-900">{{ g.label }}</h2>
+              <p class="text-earth-500 mt-1">{{ g.aromas.length }} {{ g.aromas.length === 1 ? 'aroma' : 'aromas' }}</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <article
+              v-for="aroma in g.aromas"
+              :key="aroma.id"
+              class="group bg-white rounded-3xl border border-earth-100 overflow-hidden hover:shadow-xl hover:border-primary-200 transition-all duration-300 flex flex-col"
+            >
+              <!-- Imagen con badge de inspiración protagonista -->
+              <button type="button" @click="openAroma(aroma)" class="block w-full text-left">
+                <div class="aspect-[4/3] overflow-hidden bg-earth-100 relative">
+                  <img
+                    v-if="aroma.image"
+                    :src="useOptimizedImage(aroma.image, { width: 600, quality: 80 })"
+                    :alt="`Aroma ${aroma.name} - PITAYA LAB`"
+                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <div v-else class="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary-100 to-amber-100">
+                    <span class="text-6xl">{{ aroma.emoji }}</span>
+                  </div>
+                  <span
+                    v-if="aroma.inspirationType && aroma.hotel_reference"
+                    class="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border shadow-sm backdrop-blur"
+                    :class="inspirationStyle(aroma.inspirationType).badge"
+                  >
+                    {{ inspirationEmoji(aroma.inspirationType) }} {{ inspirationBadge(aroma.inspirationType) }} · {{ aroma.hotel_reference }}
+                  </span>
+                </div>
+              </button>
+
+              <!-- Contenido de la ficha -->
+              <div class="p-5 flex flex-col flex-1">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <h3 class="font-serif font-bold text-lg text-earth-900 group-hover:text-primary-600 transition-colors truncate">{{ aroma.name }}</h3>
+                    <p v-if="aroma.subtitle" class="text-sm text-earth-500 truncate">{{ aroma.subtitle }}</p>
+                  </div>
+                  <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full bg-primary-50 border border-primary-100 text-primary-700 text-[10px] font-semibold">
+                    {{ familyEmoji(aroma.family) }} {{ familyLabel(aroma.family) }}
+                  </span>
+                </div>
+
+                <p v-if="aroma.experience" class="text-sm text-earth-600 leading-relaxed mt-3 line-clamp-3">
+                  {{ aroma.experience }}
+                </p>
+
+                <div v-if="config.blocks.notes.enabled && aroma.notesList.length" class="mt-3 flex flex-wrap gap-1.5">
+                  <span
+                    v-for="note in aroma.notesList"
+                    :key="note.label"
+                    class="inline-flex items-baseline gap-1 px-2 py-1 rounded-lg bg-primary-50 border border-primary-100 text-[11px]"
+                  >
+                    <span class="font-semibold text-primary-600 uppercase">{{ note.label }}</span>
+                    <span class="text-earth-700">{{ note.values }}</span>
+                  </span>
+                </div>
+
+                <div class="mt-auto pt-4 flex items-center gap-2">
+                  <NuxtLink
+                    :to="`/catalog?aroma=${aroma.slug}`"
+                    class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-colors"
+                  >
+                    {{ config.cta.label }} <span class="opacity-80">({{ (productsByAroma[aroma.id] || []).length }})</span>
+                  </NuxtLink>
+                  <button
+                    type="button"
+                    @click="openAroma(aroma)"
+                    class="px-4 py-2.5 rounded-xl border border-earth-200 text-sm font-medium text-earth-700 hover:border-primary-300 hover:text-primary-700 transition-colors"
+                  >
+                    Detalle
+                  </button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </div>
 
     <!-- Estado vacío -->
     <section v-if="!loading && aromas.length === 0" class="py-20 text-center">
@@ -238,7 +385,7 @@
 </template>
 
 <script setup>
-import { mapAroma, familyLabel, familyEmoji, GALLERY_FAMILIES } from '~/composables/aromaCatalog'
+import { mapAroma, familyLabel, familyEmoji, GALLERY_FAMILIES, INSPIRATION_ORDER, inspirationLabel, inspirationEmoji, inspirationBadge } from '~/composables/aromaCatalog'
 
 usePageSeo('/aromas', {
   title: 'Guía de Aromas | PITAYA LAB',
@@ -258,6 +405,7 @@ const config = reactive({
   blocks: {
     header: { enabled: true, compact: false },
     families: { enabled: true },
+    inspirations: { enabled: true },
     notes: { enabled: true },
     products: { enabled: true },
   },
@@ -337,6 +485,42 @@ const familyGroups = computed(() => {
   if (others.length) groups.push({ key: 'otras', label: 'Otras', emoji: '🌸', aromas: others })
   return groups
 })
+
+// Agrupar aromas por tipo de inspiración (vista "Por inspiración").
+const inspirationGroups = computed(() => {
+  const groups = []
+  INSPIRATION_ORDER.forEach((key) => {
+    const list = aromas.value.filter(a => a.inspirationType === key)
+    if (list.length) groups.push({ key, label: inspirationLabel(key), emoji: inspirationEmoji(key), aromas: list })
+  })
+  return groups
+})
+
+const hasInspirations = computed(() => inspirationGroups.value.length > 0)
+
+// Vista activa ('familia' | 'inspiracion').
+const activeView = ref('familia')
+
+// Acentos visuales por tipo de inspiración.
+const INSPIRATION_STYLES = {
+  hotel: { badge: 'bg-amber-100 text-amber-700 border-amber-200', text: 'text-amber-700', bar: 'bg-amber-400' },
+  spa: { badge: 'bg-primary-100 text-primary-700 border-primary-200', text: 'text-primary-700', bar: 'bg-primary-400' },
+  destino: { badge: 'bg-sky-100 text-sky-700 border-sky-200', text: 'text-sky-700', bar: 'bg-sky-400' },
+  concepto: { badge: 'bg-violet-100 text-violet-700 border-violet-200', text: 'text-violet-700', bar: 'bg-violet-400' },
+}
+function inspirationStyle(type) {
+  return INSPIRATION_STYLES[type] || { badge: 'bg-earth-100 text-earth-600 border-earth-200', text: 'text-earth-600', bar: 'bg-earth-300' }
+}
+
+const INSPIRATION_COPY = {
+  hotel: 'La hospitalidad de lujo convertida en fragancia.',
+  spa: 'Rituales de calma y maderas sagradas.',
+  destino: 'Lugares que se llevan en la memoria olfativa.',
+  concepto: 'Historias e ideas traducidas a aroma.',
+}
+function inspirationCopy(type) {
+  return INSPIRATION_COPY[type] || ''
+}
 
 // Modal de detalle
 const selected = ref(null)

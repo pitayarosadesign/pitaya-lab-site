@@ -80,7 +80,15 @@
               </span>
               <span v-else class="text-gray-300">—</span>
             </td>
-            <td class="px-4 py-3 text-gray-500 max-w-[200px] truncate">{{ a.inspiracion || '—' }}</td>
+            <td class="px-4 py-3">
+              <div v-if="a.inspiracion_tipo || a.inspiracion" class="space-y-1">
+                <span v-if="a.inspiracion_tipo" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" :class="inspirationBadgeClass(a.inspiracion_tipo)">
+                  {{ inspirationTypeLabel(a.inspiracion_tipo) }}
+                </span>
+                <span v-if="a.inspiracion" class="block text-gray-500 max-w-[200px] truncate">{{ a.inspiracion }}</span>
+              </div>
+              <span v-else class="text-gray-300">—</span>
+            </td>
             <td class="px-4 py-3 font-mono text-xs text-gray-400">{{ a.slug }}</td>
             <td class="px-4 py-3">
               <span :class="a.is_active ? 'text-green-600' : 'text-gray-300'">{{ a.is_active ? '● Sí' : '○ No' }}</span>
@@ -178,9 +186,21 @@
             </div>
           </div>
 
-          <div>
-            <label class="block text-xs font-semibold text-gray-500 mb-1">Inspiración <span class="text-gray-300">(destino / hotel / concepto clave)</span></label>
-            <input v-model="form.inspiracion" type="text" placeholder="Ej. Grand Hotel, Xcaret, aldea mediterránea…" class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 focus:outline-none text-sm" />
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-gray-500 mb-1">Tipo de inspiración</label>
+              <select v-model="form.inspiracion_tipo" class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 focus:outline-none text-sm bg-white">
+                <option value="">Sin inspiración</option>
+                <option value="hotel">🏨 Hoteles & Resorts</option>
+                <option value="spa">🧖 Spas & Bienestar</option>
+                <option value="destino">🏝️ Destinos</option>
+                <option value="concepto">💭 Conceptos</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-500 mb-1">Referencia <span class="text-gray-300">(hotel / destino / concepto)</span></label>
+              <input v-model="form.inspiracion" type="text" placeholder="Ej. Xcaret, Aman, Ritz-Carlton…" class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 focus:outline-none text-sm" />
+            </div>
           </div>
 
           <div class="flex items-center justify-between pt-2">
@@ -222,7 +242,7 @@ const editingId = ref(null)
 
 const emptyForm = () => ({
   name: '', slug: '', emoji: '🌸', subtitle: '',
-  description: '', experience: '', notes: '', inspiracion: '',
+  description: '', experience: '', notes: '', inspiracion: '', inspiracion_tipo: '',
   olfactive_family: '', collection_tag: '',
   image_url: '', imagePreview: null, is_active: true,
 })
@@ -244,6 +264,16 @@ const FAMILIAS = {
 const familyLabel = (k) => FAMILIAS[k]?.label || k || ''
 const familyEmoji = (k) => FAMILIAS[k]?.emoji || ''
 const familyBadge = (k) => FAMILIAS[k]?.badge || 'bg-gray-100 text-gray-600'
+
+// Tipos de inspiración (fragrance_profiles.inspiracion_tipo)
+const INSPIRATION_TYPES = {
+  hotel: { label: 'Hoteles & Resorts', badge: 'bg-amber-50 text-amber-700 border border-amber-200' },
+  spa: { label: 'Spas & Bienestar', badge: 'bg-green-50 text-green-700 border border-green-200' },
+  destino: { label: 'Destinos', badge: 'bg-sky-50 text-sky-700 border border-sky-200' },
+  concepto: { label: 'Conceptos', badge: 'bg-violet-50 text-violet-700 border border-violet-200' },
+}
+const inspirationTypeLabel = (v) => INSPIRATION_TYPES[v]?.label || ''
+const inspirationBadgeClass = (v) => INSPIRATION_TYPES[v]?.badge || 'bg-gray-100 text-gray-600'
 
 const filtered = computed(() => {
   const term = q.value.toLowerCase().trim()
@@ -287,6 +317,7 @@ function openEdit(a) {
   form.experience = a.experience || ''
   form.notes = a.notes || ''
   form.inspiracion = a.inspiracion || ''
+  form.inspiracion_tipo = a.inspiracion_tipo || ''
   form.olfactive_family = a.olfactive_family || ''
   form.collection_tag = a.collection_tag || ''
   form.image_url = a.image_url || ''
@@ -412,6 +443,7 @@ async function saveForm() {
       experience: form.experience || null,
       notes: form.notes || null,
       inspiracion: form.inspiracion || null,
+      inspiracion_tipo: form.inspiracion_tipo || null,
       olfactive_family: form.olfactive_family || null,
       collection_tag: form.collection_tag || null,
       image_url: imageUrl,

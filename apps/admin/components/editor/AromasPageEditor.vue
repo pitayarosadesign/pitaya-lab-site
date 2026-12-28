@@ -87,6 +87,7 @@ if (!model.value.blocks || typeof model.value.blocks !== 'object') {
   model.value.blocks = {
     header: { enabled: true, compact: false },
     families: { enabled: true },
+    inspirations: { enabled: true },
     notes: { enabled: true },
     products: { enabled: true },
   }
@@ -96,6 +97,7 @@ if (!model.value.blocks || typeof model.value.blocks !== 'object') {
 const blockInfo = [
   { key: 'header', label: '🧱 Encabezado', desc: 'Título y descripción superior' },
   { key: 'families', label: '🌸 Familias olfativas', desc: 'Chips de navegación por familia' },
+  { key: 'inspirations', label: '✨ Por inspiración', desc: 'Vista de aromas agrupados por inspiración (Hoteles, Spas…)' },
   { key: 'notes', label: '🗒️ Notas aromáticas', desc: 'Notas de salida, corazón y fondo' },
   { key: 'products', label: '📦 Productos disponibles', desc: 'Lista de productos por aroma' },
 ]

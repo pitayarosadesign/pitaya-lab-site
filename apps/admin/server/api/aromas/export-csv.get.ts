@@ -2,8 +2,8 @@ import { createClient } from '@supabase/supabase-js'
 
 // GET /api/aromas/export-csv
 // Exporta el catálogo maestro de aromas a CSV (para rectificar/re-importar).
-// Columnas: name,slug,subtitle,experience,notes,inspiracion,image_url,
-//           olfactive_family,collection_tag,is_active
+// Columnas: name,slug,subtitle,experience,notes,inspiracion,inspiracion_tipo,
+//           image_url,olfactive_family,collection_tag,is_active
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
   const supabaseAdmin = createClient(
@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   try {
     const { data, error } = await supabaseAdmin
       .from('fragrance_profiles')
-      .select('name, slug, subtitle, experience, notes, inspiracion, image_url, olfactive_family, collection_tag, is_active')
+      .select('name, slug, subtitle, experience, notes, inspiracion, inspiracion_tipo, image_url, olfactive_family, collection_tag, is_active')
       .order('name', { ascending: true })
 
     if (error) throw error
@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
       return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
     }
 
-    const header = 'name,slug,subtitle,experience,notes,inspiracion,image_url,olfactive_family,collection_tag,is_active'
+    const header = 'name,slug,subtitle,experience,notes,inspiracion,inspiracion_tipo,image_url,olfactive_family,collection_tag,is_active'
     const lines = rows.map(r => [
       esc(r.name),
       esc(r.slug),
@@ -34,6 +34,7 @@ export default defineEventHandler(async (event) => {
       esc(r.experience),
       esc(r.notes),
       esc(r.inspiracion),
+      esc(r.inspiracion_tipo),
       esc(r.image_url),
       esc(r.olfactive_family),
       esc(r.collection_tag),
