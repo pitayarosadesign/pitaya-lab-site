@@ -223,6 +223,23 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - `WHATSAPP_API_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` (requeridos para envío automático; sin ellas solo email).
 - `WHATSAPP_TEMPLATE_NAME` (default `abandoned_cart_recovery`).
 
+## Webhook de WhatsApp (mensajes entrantes + botones interactivos)
+
+### Qué hace
+- `apps/store/server/api/whatsapp/webhook.get.ts` → handshake de verificación (`hub.mode` / `hub.verify_token` / `hub.challenge`).
+- `apps/store/server/api/whatsapp/webhook.post.ts` → recibe `messages`, verifica la firma (opcional) y responde al instante dentro de la ventana de 24h (sin plantillas aprobadas).
+- Menú con botones: `track_order` (rastrear pedido), `faq` (dudas frecuentes), `catalog` (catálogo). El rastreo consulta `orders` por `order_number` (`PIT-XXXX`) y devuelve el `fulfillment_status` en español.
+- Util compartido en `apps/store/server/utils/whatsapp.ts`: `sendWhatsAppText`, `sendWhatsAppInteractive`, `sendWhatsAppTemplate`, `verifyWhatsAppSignature`.
+
+### Registro en Meta
+- URL de callback: `https://www.pitayalab.com.mx/api/whatsapp/webhook`.
+- Token de verificación: `WHATSAPP_VERIFY_TOKEN`.
+- Suscribir el campo **`messages`** (objeto WhatsApp).
+
+### Variables (Vercel, proyecto tienda)
+- `WHATSAPP_VERIFY_TOKEN` (inventado, ej. `openssl rand -hex 32`).
+- `WHATSAPP_APP_SECRET` (Secreto de la app en Meta → panel de la app → Configuración → Básica). Recomendado para verificar la firma `X-Hub-Signature-256`; sin él, el webhook procesa sin verificar (solo para pruebas).
+
 ## Automatización de carritos abandonados (cron)
 
 ### Endpoint

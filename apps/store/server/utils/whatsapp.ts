@@ -1,6 +1,8 @@
-// 💬 WhatsApp Cloud API — envío automático del flujo de carrito abandonado.
-// Solo se usa cuando WHATSAPP_API_TOKEN y WHATSAPP_PHONE_NUMBER_ID están
-// configuradas; si no, el cron envía únicamente el correo.
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+// 💬 WhatsApp Cloud API — envío (plantillas + texto + interactivo) y verificación
+// de firma del webhook. Solo se usa cuando WHATSAPP_API_TOKEN y
+// WHATSAPP_PHONE_NUMBER_ID están configuradas.
 
 /** Normaliza un teléfono mexicano a E.164 (52 + 10 dígitos). */
 export function normalizeWaPhone(phone: string): string | null {
@@ -10,16 +12,11 @@ export function normalizeWaPhone(phone: string): string | null {
   return null
 }
 
-/**
- * Envía un mensaje de plantilla por WhatsApp Cloud API.
- * `bodyParam` se inserta en el parámetro {{1}} del cuerpo de la plantilla.
- * Devuelve `{ sent: false, error }` si no está configurado o falla.
- */
-export async function sendWhatsAppTemplate(
+/** Envío genérico a la Cloud API. Devuelve `{ sent, messageId?, error? }`. */
+async function sendCloudApiMessage(
   config: any,
   to: string,
-  templateName: string,
-  bodyParam: string
+  payload: Record<string, unknown>
 ): Promise<{ sent: boolean; messageId?: string | null; error?: string }> {
   const token = String(config.whatsappApiToken || '')
   const phoneNumberId = String(config.whatsappPhoneNumberId || '')
@@ -39,14 +36,7 @@ export async function sendWhatsAppTemplate(
     body: JSON.stringify({
       messaging_product: 'whatsapp',
       to: e164,
-      type: 'template',
-      template: {
-        name: templateName,
-        language: { code: 'es_MX' },
-        components: [
-          { type: 'body', parameters: [{ type: 'text', text: bodyParam }] },
-        ],
-      },
+      ...payload,
     }),
   })
 
@@ -56,4 +46,78 @@ export async function sendWhatsAppTemplate(
     return { sent: false, error: msg }
   }
   return { sent: true, messageId: data?.messages?.[0]?.id || null }
+}
+
+/** Envía una plantilla aprobada. `bodyParam` rellena el parámetro {{1}}. */
+export async function sendWhatsAppTemplate(
+  config: any,
+  to: string,
+  templateName: string,
+  bodyParam: string
+): Promise<{ sent: boolean; messageId?: string | null; error?: string }> {
+  return sendCloudApiMessage(config, to, {
+    type: 'template',
+    template: {
+      name: templateName,
+      language: { code: 'es_MX' },
+      components: [{ type: 'body', parameters: [{ type: 'text', text: bodyParam }] }],
+    },
+  })
+}
+
+/** Envía un mensaje de texto simple (dentro de la ventana de 24h). */
+export async function sendWhatsAppText(
+  config: any,
+  to: string,
+  text: string
+): Promise<{ sent: boolean; messageId?: string | null; error?: string }> {
+  return sendCloudApiMessage(config, to, {
+    type: 'text',
+    text: { body: text },
+  })
+}
+
+/** Envía un mensaje interactivo con botones de respuesta (máx. 3). */
+export async function sendWhatsAppInteractive(
+  config: any,
+  to: string,
+  bodyText: string,
+  buttons: { id: string; title: string }[]
+): Promise<{ sent: boolean; messageId?: string | null; error?: string }> {
+  return sendCloudApiMessage(config, to, {
+    type: 'interactive',
+    interactive: {
+      type: 'button',
+      body: { text: bodyText },
+      action: {
+        buttons: buttons.slice(0, 3).map(b => ({
+          type: 'reply',
+          reply: { id: b.id, title: b.title },
+        })),
+      },
+    },
+  })
+}
+
+/** Verifica la firma HMAC-SHA256 del webhook (X-Hub-Signature-256). */
+export function verifyWhatsAppSignature(
+  appSecret: string,
+  rawBody: string,
+  signatureHeader: string
+): boolean {
+  if (!appSecret || !rawBody || !signatureHeader) return false
+  const expected = signatureHeader.trim()
+  if (!expected.startsWith('sha256=')) return false
+
+  try {
+    const hmac = createHmac('sha256', appSecret)
+    hmac.update(rawBody, 'utf8')
+    const digest = `sha256=${hmac.digest('hex')}`
+    const a = Buffer.from(digest, 'utf8')
+    const b = Buffer.from(expected, 'utf8')
+    if (a.length !== b.length) return false
+    return timingSafeEqual(a, b)
+  } catch {
+    return false
+  }
 }

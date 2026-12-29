@@ -95,6 +95,9 @@ export default defineNuxtConfig({
     whatsappApiToken: process.env.WHATSAPP_API_TOKEN || '',
     whatsappPhoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
     whatsappTemplateName: process.env.WHATSAPP_TEMPLATE_NAME || 'abandoned_cart_recovery',
+    // 🌐 Webhook de WhatsApp (mensajes entrantes + verificación de firma)
+    whatsappVerifyToken: process.env.WHATSAPP_VERIFY_TOKEN || '',
+    whatsappAppSecret: process.env.WHATSAPP_APP_SECRET || '',
     // 🔏 Secreto para firmar tokens de reseña verificada (correo de confirmación)
     reviewTokenSecret: process.env.REVIEW_TOKEN_SECRET || '',
     // 📊 Meta Conversions API (token de acceso; secreto, solo servidor)
