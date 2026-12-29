@@ -157,6 +157,7 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - Plantillas compartidas: `apps/admin/server/utils/abandonedCartTemplates.ts` (usadas por `carts/templates.get.ts` y `carts/send.post.ts`).
 - `apps/admin/server/api/carts/send.post.ts`: renderiza el HTML (productos + botón de recuperación) y reenvía al store; marca el carrito `contacted`.
 - `apps/store/server/api/admin/send-email.post.ts`: envía por Resend envuelto en `emailLayout`, usando el remitente de `email_config`.
+- Además del botón manual, existe **automatización por cron** (recordatorio 2h + empujón 24h + WhatsApp). Ver «Automatización de carritos abandonados (cron)» más abajo.
 
 ## Correos (Resend): gotchas y variables
 
@@ -183,3 +184,61 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - Store: `apps/store/server/utils/requireAdminApiToken.ts` valida el header `x-admin-api-token` con `timingSafeEqual` (fail closed: 503 si no está configurado, 401 si no coincide). Protege todos los `/api/admin/*` del store: `newsletter`, `send-tracking-email`, `send-delivered-email`, `test-email`, `send-email`.
 - Admin: los proxies (`customers/newsletter.post.ts`, `carts/send.post.ts`, `orders/send-tracking-email.post.ts`, `orders/send-delivered-email.post.ts`, `admin/test-email.post.ts`) reenvían al store con ese header.
 - Panel admin: protegido en Vercel con **Deployment Protection → All Deployments + Vercel Authentication** (cubre también los `/api/*` del admin). La tienda pública **no** debe llevar esta protección.
+
+## Cupones: validación server-side y «solo nuevos clientes»
+
+### Tabla y columnas
+- `coupons` (migración 001) con `max_uses_per_customer` (052) y `new_customer_only` (060).
+- La migración 060 además siembra el cupón `BIENVENIDO10` (10%, `new_customer_only=true`, `max_uses_per_customer=1`, activo). Idempotente (`ON CONFLICT (code) DO NOTHING`).
+
+### Validación
+- `apps/store/server/utils/coupons.ts` → `findValidCoupon(supabaseAdmin, code, subtotal, customerEmail?)`: valida `is_active`, fechas (`starts_at`/`ends_at`), `usage_limit` (contra `coupon_usages`), `max_uses_per_customer` y `new_customer_only` (contra `customers` con `total_orders > 0`, `.ilike` del email).
+- `computeDiscount(coupon, subtotal)` aplica `percentage` / `fixed_amount` / `free_shipping`.
+- Sin email no se puede verificar límite por cliente ni «solo nuevos clientes»; `checkout/create.post.ts` re-valida con el correo real antes de cobrar.
+
+### Admin
+- `apps/admin/pages/coupons/index.vue` + `apps/admin/server/api/coupons/*`: toggle «Solo nuevos clientes», badge ámbar en la lista y `new_customer_only` persistido en POST/PUT.
+
+## Pop-up de bienvenida (10% primer pedido)
+
+- Componente `apps/store/components/PromoPopup.vue`, montado en `apps/store/layouts/default.vue` (todo el sitio).
+- Aparece a los 4 s, una vez cada 7 días (localStorage `pitaya-promo-seen`).
+- Código visible (requisito de verificación de Google Promotions): `config.public.welcomeCouponCode` (env `NUXT_PUBLIC_WELCOME_COUPON_CODE`, default `BIENVENIDO10`).
+- Captura de email opcional → `POST /api/promotions/welcome` (`apps/store/server/api/promotions/welcome.post.ts`) → guarda en `newsletter_subscribers` (check-then-insert).
+- Auto-aplica en checkout: guarda `pitaya-coupon` en localStorage; `pages/checkout/index.vue` lo lee en `onMounted` (además del `?coupon=`).
+
+## WhatsApp en carrito abandonado
+
+### Envío manual (admin)
+- Botón «💬 WhatsApp» en `apps/admin/pages/carts/index.vue` (visible si el carrito tiene `customer_phone`).
+- `POST /api/carts/send-whatsapp` → `apps/admin/server/api/carts/send-whatsapp.post.ts` + `apps/admin/server/utils/whatsapp.ts`.
+- Si la Cloud API está configurada envía plantilla; si no, devuelve `waMeUrl` (click-to-chat) y el admin abre WhatsApp con el mensaje precargado.
+
+### Cloud API (Meta / Graph)
+- `https://graph.facebook.com/v21.0/{phone_number_id}/messages`, `type: template`, `language: es_MX`, body `{{1}}` = enlace de recuperación.
+- Normalización de teléfono a E.164 (52 + 10 dígitos): `normalizeWaPhone`.
+- Plantilla requerida: `abandoned_cart_recovery` (es_MX, `{{1}}` para el enlace) aprobada en Meta. Usar token del System User (permanente), no el temporal de 24 h.
+
+### Variables (proyectos tienda Y admin)
+- `WHATSAPP_API_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` (requeridos para envío automático; sin ellas solo email).
+- `WHATSAPP_TEMPLATE_NAME` (default `abandoned_cart_recovery`).
+
+## Automatización de carritos abandonados (cron)
+
+### Endpoint
+- `apps/store/server/api/carts/automation.get.ts` (GET). Vive en el **store** (público), NO en el admin (está detrás de Vercel Authentication y bloquearía el cron).
+- Auth: `Authorization: Bearer <CRON_SECRET>`. Sin secreto configurado → 503; header inválido → 401; OK → 200 `{ ok, sent: { reminder, incentive }, errors }`.
+- Idempotente gracias a `contacted_stage` (migración 061): `NULL → reminder → incentive`.
+- Recordatorio (2 h): carritos `open`/`expired`, `contacted_stage IS NULL`, `created_at <= now-2h`. Empujón final (24 h): `contacted_stage='reminder'`, `created_at <= now-24h`, con cupón `VUELVE10` + WhatsApp si la Cloud API está configurada.
+- Render y plantillas duplicados en el store (no puede importar del admin): `apps/store/server/utils/abandonedCartTemplates.ts` + `apps/store/server/utils/whatsapp.ts`. Las plantillas se leen de `site_config.abandoned_cart_emails` (misma fuente que el admin).
+
+### Disparador (IMPORTANTE: Vercel Hobby)
+- Vercel Hobby **solo permite crons diarios**; `*/30 * * * *` rompe el build. El bloque `crons` de `apps/store/vercel.json` se quitó por eso.
+- Se usa **cron-job.org** (gratis): cada 30 min, GET, header `Authorization: Bearer <CRON_SECRET>`.
+- Verificar: `curl -H "Authorization: Bearer <CRON_SECRET>" https://www.pitayalab.com.mx/api/carts/automation`.
+
+### Env vars (Vercel)
+- `CRON_SECRET` (solo proyecto tienda). Se genera con `openssl rand -hex 32`.
+
+### Probar sin esperar
+- Insertar un carrito de prueba con `created_at = NOW() - INTERVAL '3 hours'` (recordatorio) o `- '25 hours'` + `contacted_stage='reminder'` (empujón final), luego correr el curl autenticado.
