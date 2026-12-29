@@ -184,9 +184,10 @@ onMounted(async () => {
 
   if (sessionId) {
     // El webhook de Stripe (que crea/confirma la orden) puede tardar unos
-    // segundos tras la redirección. Reintentamos un par de veces para ligar el
-    // evento al número PIT-xxxx una vez que el pago esté confirmado.
-    for (let attempt = 0; attempt < 3; attempt++) {
+    // segundos tras la redirección. Reintentamos hasta 10 veces con 2 s de
+    // espera (~18 s) para ligar el evento al número PIT-xxxx una vez que el
+    // pago esté confirmado.
+    for (let attempt = 0; attempt < 10; attempt++) {
       try {
         const { data } = await $fetch(`/api/checkout/session?session_id=${sessionId}`)
         if (data?.orderNumber) {
@@ -223,8 +224,8 @@ onMounted(async () => {
         console.warn('No se pudo obtener el número de orden')
       }
 
-      if (attempt < 2) {
-        await new Promise(resolve => setTimeout(resolve, 1500))
+      if (attempt < 9) {
+        await new Promise(resolve => setTimeout(resolve, 2000))
       }
     }
   }
