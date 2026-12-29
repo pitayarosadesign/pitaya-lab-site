@@ -139,7 +139,7 @@
     </div>
 
     <!-- ============================================================
-         CARRUSEL — MÓVIL (< md): bloque apilado (texto marfil + imagen 4:5)
+         CARRUSEL — MÓVIL (< md): texto sobrepuesto sobre la imagen 4:5
          ============================================================ -->
     <div
       v-if="isCarousel"
@@ -154,50 +154,6 @@
         :class="i === currentSlide ? 'opacity-100' : 'opacity-0 absolute inset-0 pointer-events-none'"
         :aria-hidden="i === currentSlide ? 'false' : 'true'"
       >
-        <!-- Texto sobre marfil -->
-        <div class="px-5 pt-10 pb-6 sm:px-8 text-left">
-          <span
-            v-if="slide.title || slide.subtitle"
-            class="block w-10 h-[3px] bg-[#C9A227] mb-4"
-            aria-hidden="true"
-          ></span>
-          <h1
-            v-if="slide.title"
-            class="font-serif font-bold text-[#2F221B] text-3xl leading-tight mb-3"
-          >
-            {{ slide.title }}
-          </h1>
-          <p
-            v-if="slide.subtitle"
-            class="font-sans text-base text-[#2F221B]/75 leading-relaxed mb-5"
-          >
-            {{ slide.subtitle }}
-          </p>
-
-          <NuxtLink
-            v-if="slide.cta_text && isInternal(slide.cta_link)"
-            :to="slide.cta_link"
-            class="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#2F221B] text-[#FAF8F5] font-sans text-sm font-semibold transition-colors active:bg-[#C9A227] active:text-[#2F221B]"
-          >
-            {{ slide.cta_text }}
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
-            </svg>
-          </NuxtLink>
-          <a
-            v-else-if="slide.cta_text && isExternal(slide.cta_link)"
-            :href="slide.cta_link"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#2F221B] text-[#FAF8F5] font-sans text-sm font-semibold transition-colors active:bg-[#C9A227] active:text-[#2F221B]"
-          >
-            {{ slide.cta_text }}
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
-            </svg>
-          </a>
-        </div>
-
         <!-- Imagen móvil 4:5 (producto completo, gatillos y etiquetas visibles) -->
         <div class="relative w-full aspect-[4/5] bg-earth-100">
           <picture class="absolute inset-0 block">
@@ -216,7 +172,77 @@
               class="w-full h-full object-cover object-center"
             />
           </picture>
+
+          <!-- Velo marfil degradado desde abajo (legibilidad del texto) -->
+          <div
+            class="absolute inset-0 bg-gradient-to-t from-[#FAF8F5] via-[#FAF8F5]/75 to-transparent"
+            aria-hidden="true"
+          ></div>
+
+          <!-- Texto sobrepuesto, anclado abajo -->
+          <div class="absolute inset-x-0 bottom-0 px-5 pb-7 sm:px-8 text-left">
+            <span
+              v-if="slide.title || slide.subtitle"
+              class="block w-10 h-[3px] bg-[#C9A227] mb-3"
+              aria-hidden="true"
+            ></span>
+            <h1
+              v-if="slide.title"
+              class="font-serif font-bold text-[#2F221B] text-3xl leading-tight mb-2"
+            >
+              {{ slide.title }}
+            </h1>
+            <p
+              v-if="slide.subtitle"
+              class="font-sans text-base text-[#2F221B]/75 leading-relaxed mb-4"
+            >
+              {{ slide.subtitle }}
+            </p>
+
+            <NuxtLink
+              v-if="slide.cta_text && isInternal(slide.cta_link)"
+              :to="slide.cta_link"
+              class="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#2F221B] text-[#FAF8F5] font-sans text-sm font-semibold transition-colors active:bg-[#C9A227] active:text-[#2F221B]"
+            >
+              {{ slide.cta_text }}
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+              </svg>
+            </NuxtLink>
+            <a
+              v-else-if="slide.cta_text && isExternal(slide.cta_link)"
+              :href="slide.cta_link"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#2F221B] text-[#FAF8F5] font-sans text-sm font-semibold transition-colors active:bg-[#C9A227] active:text-[#2F221B]"
+            >
+              {{ slide.cta_text }}
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+              </svg>
+            </a>
+          </div>
         </div>
+      </div>
+
+      <!-- Indicadores (puntos) — móvil -->
+      <div
+        v-if="carouselSlides.length > 1"
+        class="absolute top-3 inset-x-0 flex justify-center gap-2 z-20"
+      >
+        <button
+          v-for="(s, i) in carouselSlides"
+          :key="'mdot' + i"
+          type="button"
+          @click="goToSlide(i)"
+          class="p-1 -m-1 rounded-full"
+          :aria-label="'Ir a la lámina ' + (i + 1)"
+        >
+          <span
+            class="block h-2 rounded-full transition-all"
+            :class="i === currentSlide ? 'w-6 bg-[#C9A227]' : 'w-2 bg-[#2F221B]/40'"
+          ></span>
+        </button>
       </div>
     </div>
 
