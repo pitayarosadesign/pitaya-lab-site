@@ -85,7 +85,7 @@ export default defineNuxtConfig({
     enviaFulfillmentWarehouseId: process.env.ENVIA_FULFILLMENT_WAREHOUSE_ID || '',
     enviaFulfillmentShopId: process.env.ENVIA_FULFILLMENT_SHOP_ID || '',
     enviaFulfillmentEnabled: process.env.ENVIA_FULFILLMENT_ENABLED || 'false',
-    shippingOriginZip: process.env.SHIPPING_ORIGIN_ZIP || '45236',
+    shippingOriginZip: process.env.SHIPPING_ORIGIN_ZIP || '56400',
     resendApiKey: process.env.RESEND_API_KEY || '',
     // 🔐 Token compartido con el panel admin para proteger /api/admin/*
     adminApiToken: process.env.ADMIN_API_TOKEN || '',

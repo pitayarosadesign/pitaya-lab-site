@@ -110,7 +110,7 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - `ENVIA_FULFILLMENT_API_BASE` (default `https://apifulfillment.envia.com`).
 - `ENVIA_FULFILLMENT_COMPANY_ID`, `ENVIA_FULFILLMENT_WAREHOUSE_ID`, `ENVIA_FULFILLMENT_SHOP_ID` (opcionales, overrides).
 - `ENVIA_FULFILLMENT_ENABLED` (`true`/`false`, default `false`) — activa/desactiva la creación automática de órdenes en Envía.
-- `SHIPPING_ORIGIN_ZIP` (default `45236`) — CP origen de las cotizaciones en vivo (`quote.post.ts`).
+- `SHIPPING_ORIGIN_ZIP` (default `56400`) — CP origen de las cotizaciones en vivo (`quote.post.ts`). Corresponde al almacén Envía Fulfillment "Ciudad de México MX" (Los Reyes Acaquilpan, La Paz, Estado de México, EM).
 
 ### Pendiente
 - Envía.com **tracking** (guías de paquetería) es OTRO producto distinto: endpoint `POST /api/shipping/envia-webhook` (`apps/store/server/api/shipping/envia-webhook.post.ts`).

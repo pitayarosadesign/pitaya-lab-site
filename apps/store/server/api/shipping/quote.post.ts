@@ -18,17 +18,17 @@ const ENVIA_SHIPPING_API = 'https://api.envia.com'
 const ENVIA_GEOCODES_API = 'https://geocodes.envia.com'
 const ENVIA_QUERIES_API = 'https://queries.envia.com'
 
-// Bodega PITAYA LAB (Zapopan, Jalisco)
+// Almacén Envía Fulfillment (Los Reyes Acaquilpan, La Paz, Estado de México)
 const ORIGIN = {
   name: 'Pitaya Lab',
   phone: '3312345678',
-  street: 'Av. Mariano Otero',
-  number: 'S/N',
-  district: 'Mariano Otero',
-  city: 'Zapopan',
-  state: 'JA',
+  street: 'Camino a la Cantera',
+  number: '16, Bodega D-1',
+  district: 'Los Reyes Acaquilpan Centro',
+  city: 'Los Reyes Acaquilpan (La Paz)',
+  state: 'EM',
   country: 'MX',
-  postalCode: '45236',
+  postalCode: '56400',
   phone_code: 'MX',
 }
 
@@ -260,7 +260,7 @@ export default defineEventHandler(async (event) => {
     }
   })
 
-  // Origen parametrizable por .env (SHIPPING_ORIGIN_ZIP; por defecto Zapopan 45236).
+  // Origen parametrizable por .env (SHIPPING_ORIGIN_ZIP; por defecto almacén CDMX 56400).
   const origin = { ...ORIGIN, postalCode: config.shippingOriginZip || ORIGIN.postalCode }
 
   const payload = {

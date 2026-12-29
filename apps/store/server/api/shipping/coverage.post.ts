@@ -12,17 +12,17 @@
 const ENVIA_SHIPPING_API = 'https://api.envia.com'
 const ENVIA_GEOCODES_API = 'https://geocodes.envia.com'
 
-// Bodega PITAYA LAB (Zapopan, Jalisco) — igual que en quote.post.ts
+// Almacén Envía Fulfillment (Los Reyes Acaquilpan, La Paz, Estado de México) — igual que en quote.post.ts
 const ORIGIN = {
   name: 'Pitaya Lab',
   phone: '3312345678',
-  street: 'Av. Mariano Otero',
-  number: 'S/N',
-  district: 'Mariano Otero',
-  city: 'Zapopan',
-  state: 'JA',
+  street: 'Camino a la Cantera',
+  number: '16, Bodega D-1',
+  district: 'Los Reyes Acaquilpan Centro',
+  city: 'Los Reyes Acaquilpan (La Paz)',
+  state: 'EM',
   country: 'MX',
-  postalCode: '45236',
+  postalCode: '56400',
   phone_code: 'MX',
 }
 
