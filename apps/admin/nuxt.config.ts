@@ -46,6 +46,10 @@ export default defineNuxtConfig({
     enviaFulfillmentEnabled: process.env.ENVIA_FULFILLMENT_ENABLED || 'false',
     // 🔐 Token compartido con el store para proteger /api/admin/*
     adminApiToken: process.env.ADMIN_API_TOKEN || '',
+    // 💬 WhatsApp Cloud API (envío automático de carrito abandonado)
+    whatsappApiToken: process.env.WHATSAPP_API_TOKEN || '',
+    whatsappPhoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
+    whatsappTemplateName: process.env.WHATSAPP_TEMPLATE_NAME || 'abandoned_cart_recovery',
     // 🤖 IA para redacción de textos (DeepSeek, OpenAI-compatible)
     deepseekApiKey: process.env.DEEPSEEK_API_KEY || '',
   },

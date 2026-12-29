@@ -431,7 +431,15 @@ function removeCoupon() {
 }
 
 onMounted(() => {
-  const code = Array.isArray(route.query.coupon) ? route.query.coupon[0] : route.query.coupon
+  let code = Array.isArray(route.query.coupon) ? route.query.coupon[0] : route.query.coupon
+  // Cupón guardado por el pop-up de bienvenida (10% primer pedido).
+  if (!code) {
+    try {
+      code = localStorage.getItem('pitaya-coupon') || ''
+    } catch {
+      code = ''
+    }
+  }
   if (code) applyCoupon(String(code))
 })
 

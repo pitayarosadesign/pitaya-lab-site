@@ -26,6 +26,7 @@ export default defineEventHandler(async (event) => {
             : null,
         ends_at: body.ends_at || null,
         is_active: body.is_active !== false,
+        new_customer_only: body.new_customer_only === true,
       })
       .eq('id', id)
 

@@ -96,10 +96,14 @@
             class="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-400"
           />
         </div>
-        <div class="flex items-center gap-3 pt-6">
+        <div class="flex items-center gap-6 pt-6">
           <label class="flex items-center gap-2 cursor-pointer">
             <input v-model="form.isActive" type="checkbox" class="rounded text-primary-600 focus:ring-primary-100" />
             <span class="text-sm text-gray-700">Activo</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input v-model="form.newCustomerOnly" type="checkbox" class="rounded text-primary-600 focus:ring-primary-100" />
+            <span class="text-sm text-gray-700">Solo nuevos clientes</span>
           </label>
         </div>
         <div class="flex items-center gap-3 pt-6 md:col-span-2 lg:col-span-1">
@@ -159,12 +163,20 @@
               {{ coupon.ends_at ? formatDate(coupon.ends_at) : '—' }}
             </td>
             <td class="px-6 py-4">
-              <span
-                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-                :class="coupon.is_active ? 'bg-green-50 text-green-700' : 'bg-gray-50 text-gray-500'"
-              >
-                {{ coupon.is_active ? 'Activo' : 'Inactivo' }}
-              </span>
+              <div class="flex flex-wrap gap-1.5">
+                <span
+                  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
+                  :class="coupon.is_active ? 'bg-green-50 text-green-700' : 'bg-gray-50 text-gray-500'"
+                >
+                  {{ coupon.is_active ? 'Activo' : 'Inactivo' }}
+                </span>
+                <span
+                  v-if="coupon.new_customer_only"
+                  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700"
+                >
+                  Nuevos clientes
+                </span>
+              </div>
             </td>
             <td class="px-6 py-4 text-right">
               <button @click="editCoupon(coupon)" class="text-sm text-primary-600 hover:text-primary-700 font-medium mr-3">
@@ -207,6 +219,7 @@ function getDefaultForm() {
     maxUsesPerCustomer: '',
     expiresAt: '',
     isActive: true,
+    newCustomerOnly: false,
   }
 }
 
@@ -251,6 +264,7 @@ async function saveCoupon() {
           : Number(form.maxUsesPerCustomer),
       ends_at: form.expiresAt || null,
       is_active: form.isActive,
+      new_customer_only: form.newCustomerOnly === true,
     }
 
     if (editingCoupon.value) {
@@ -279,6 +293,7 @@ function editCoupon(coupon) {
   form.maxUsesPerCustomer = coupon.max_uses_per_customer ?? ''
   form.expiresAt = coupon.ends_at ? coupon.ends_at.split('T')[0] : ''
   form.isActive = coupon.is_active
+  form.newCustomerOnly = !!coupon.new_customer_only
   showForm.value = true
 }
 

@@ -69,6 +69,8 @@ export default defineNuxtConfig({
       supabaseAnonKey: process.env.NUXT_PUBLIC_SUPABASE_ANON_KEY || '',
       stripePublishableKey: process.env.NUXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '',
       fbPixelId: process.env.NUXT_PUBLIC_FB_PIXEL_ID || '1031196445800113',
+      // 🎁 Código del cupón de bienvenida (pop-up 10% primer pedido)
+      welcomeCouponCode: process.env.NUXT_PUBLIC_WELCOME_COUPON_CODE || 'BIENVENIDO10',
     },
     // 🔒 Variables privadas (solo servidor)
     supabaseServiceKey: process.env.SUPABASE_SERVICE_KEY || '',
@@ -87,6 +89,12 @@ export default defineNuxtConfig({
     resendApiKey: process.env.RESEND_API_KEY || '',
     // 🔐 Token compartido con el panel admin para proteger /api/admin/*
     adminApiToken: process.env.ADMIN_API_TOKEN || '',
+    // ⏰ Automatización (cron) de carritos abandonados
+    cronSecret: process.env.CRON_SECRET || '',
+    // 💬 WhatsApp Cloud API (envío automático de carrito abandonado)
+    whatsappApiToken: process.env.WHATSAPP_API_TOKEN || '',
+    whatsappPhoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
+    whatsappTemplateName: process.env.WHATSAPP_TEMPLATE_NAME || 'abandoned_cart_recovery',
     // 🔏 Secreto para firmar tokens de reseña verificada (correo de confirmación)
     reviewTokenSecret: process.env.REVIEW_TOKEN_SECRET || '',
     // 📊 Meta Conversions API (token de acceso; secreto, solo servidor)

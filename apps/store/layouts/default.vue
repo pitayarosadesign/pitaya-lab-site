@@ -12,6 +12,9 @@
 
     <!-- Footer -->
     <FooterSection />
+
+    <!-- Pop-up de bienvenida (10% primer pedido) -->
+    <PromoPopup />
   </div>
 </template>
 

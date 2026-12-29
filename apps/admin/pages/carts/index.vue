@@ -114,6 +114,14 @@
                   ✉️ Enviar correo
                 </button>
                 <button
+                  v-if="cart.customer_phone && cart.status !== 'converted' && cart.status !== 'superseded'"
+                  @click="sendWhatsApp(cart)"
+                  :disabled="sendingWhatsApp === cart.id"
+                  class="inline-flex items-center gap-1 text-xs font-medium text-green-600 hover:text-green-700 bg-green-50 hover:bg-green-100 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50"
+                >
+                  {{ sendingWhatsApp === cart.id ? 'Enviando…' : '💬 WhatsApp' }}
+                </button>
+                <button
                   v-if="cart.status !== 'converted' && cart.status !== 'contacted' && cart.status !== 'superseded'"
                   @click="markContacted(cart)"
                   class="text-xs font-medium text-gray-500 hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors"
@@ -252,6 +260,7 @@ const emailForm = reactive({ templateKey: 'reminder', subject: '', body: '' })
 const sendingEmail = ref(false)
 const emailError = ref('')
 const emailResult = ref('')
+const sendingWhatsApp = ref('')
 
 const filteredCarts = computed(() => {
   let list = carts.value
@@ -493,6 +502,30 @@ async function sendEmail() {
     emailError.value = e?.data?.message || e?.message || 'Error enviando el correo'
   } finally {
     sendingEmail.value = false
+  }
+}
+
+async function sendWhatsApp(cart) {
+  sendingWhatsApp.value = cart.id
+  try {
+    const res = await $fetch('/api/carts/send-whatsapp', {
+      method: 'POST',
+      body: { id: cart.id },
+    })
+    if (res?.sent) {
+      cart.status = 'contacted'
+      alert('✅ WhatsApp enviado al cliente')
+    } else if (res?.waMeUrl) {
+      // WhatsApp Cloud API no configurada: abrir click-to-chat para envío manual.
+      window.open(res.waMeUrl, '_blank', 'noopener')
+      alert('Se abrió WhatsApp con el mensaje listo. Revisa, presiona enviar y luego marca el carrito como contactado.')
+    } else {
+      alert('No se pudo preparar el mensaje de WhatsApp')
+    }
+  } catch (e) {
+    alert(e?.data?.message || e?.message || 'Error enviando WhatsApp')
+  } finally {
+    sendingWhatsApp.value = ''
   }
 }
 </script>

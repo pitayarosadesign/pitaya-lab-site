@@ -14,6 +14,8 @@ export interface CouponRecord {
   starts_at: string | null
   ends_at: string | null
   is_active: boolean
+  /** true = solo aplica a clientes sin compras previas (primer pedido) */
+  new_customer_only?: boolean
 }
 
 // Busca un cupón activo y válido para el subtotal dado (sin envío).
@@ -61,6 +63,28 @@ export async function findValidCoupon(
       } catch (e: any) {
         // Tabla aún no migrada: no bloqueamos el cupón por este motivo.
         console.warn('No se pudo verificar usos por cliente del cupón:', e?.message)
+      }
+    }
+  }
+
+  // Solo nuevos clientes (primer pedido). Se valida contra `customers`
+  // (total_orders > 0). Sin correo no podemos verificar; el checkout re-valida
+  // con el correo real antes de cobrar (create.post.ts).
+  if (data.new_customer_only === true) {
+    const normalizedEmail = String(customerEmail || '').trim().toLowerCase()
+    if (normalizedEmail) {
+      try {
+        const { data: existingCustomer } = await supabaseAdmin
+          .from('customers')
+          .select('id')
+          .ilike('email', normalizedEmail)
+          .gt('total_orders', 0)
+          .limit(1)
+
+        if (existingCustomer && existingCustomer.length > 0) return null
+      } catch (e: any) {
+        // Columna/tabla aún no migrada: no bloqueamos el cupón por este motivo.
+        console.warn('No se pudo verificar si el cliente es nuevo:', e?.message)
       }
     }
   }
