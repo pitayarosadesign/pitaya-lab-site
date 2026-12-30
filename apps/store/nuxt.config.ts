@@ -28,8 +28,13 @@ export default defineNuxtConfig({
         { name: 'robots', content: 'index, follow' }
       ],
       link: [
-        { rel: 'icon', type: 'image/png', href: '/favicon.png' },
-        { rel: 'apple-touch-icon', href: '/favicon.png' }
+        // Favicon generado desde el logo SVG del admin (vectorial, nítido en
+        // cualquier tamaño). Los PNG son el respaldo para navegadores sin SVG
+        // y para iOS, que no acepta SVG en apple-touch-icon.
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
+        { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/favicon.png' },
+        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' }
       ],
       // 📊 Meta Pixel (código base en el <head> de todas las páginas)
       script: [
