@@ -33,3 +33,6 @@ Publicar-*.xlsx
 
 # Respaldos locales de datos (no versionar)
 backups/
+
+# Plantilla interna de prompts (uso personal, no es documentación del repo)
+PLANTILLA_AGENTE.md
