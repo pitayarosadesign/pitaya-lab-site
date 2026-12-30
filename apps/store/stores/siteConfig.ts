@@ -39,7 +39,6 @@ export const useSiteConfigStore = defineStore('siteConfig', () => {
     if (pending) return pending
 
     pending = (async () => {
-      if (!import.meta.client) return
       try {
         const supabase = useNuxtApp().$supabase
         if (!supabase) return

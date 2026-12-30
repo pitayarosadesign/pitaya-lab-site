@@ -7,7 +7,7 @@
 export const defaultBrand = {
   name: 'PITAYA LAB',
   tagline: 'Fragancias que conectan',
-  logo_url: '/images/brand/logo-pitayalab.png',
+  logo_url: '/images/brand/logo-pitayalab.svg',
   logo_svg: '',
   logo_color: '',
 }

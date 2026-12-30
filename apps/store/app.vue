@@ -7,6 +7,13 @@
 </template>
 
 <script setup>
+// 🌿 Configuración global del sitio (logo, navbar, footer). Se precarga en SSR
+// para que el logo SVG y su color del admin se rendericen en el primer paint
+// (evita el "flash" del logo raster borroso). En cliente el NavBar ya dispara
+// fetchConfig y el guard `loaded` evita duplicar la consulta.
+const siteConfig = useSiteConfigStore()
+if (import.meta.server) await siteConfig.fetchConfig()
+
 useHead({
   htmlAttrs: {
     lang: 'es-MX'

@@ -139,7 +139,7 @@
     </div>
 
     <!-- ============================================================
-         CARRUSEL — MÓVIL (< md): texto sobrepuesto sobre la imagen 4:5
+         CARRUSEL — MÓVIL (< md): texto sobrepuesto sobre imagen cuadrada
          ============================================================ -->
     <div
       v-if="isCarousel"
@@ -154,8 +154,8 @@
         :class="i === currentSlide ? 'opacity-100' : 'opacity-0 absolute inset-0 pointer-events-none'"
         :aria-hidden="i === currentSlide ? 'false' : 'true'"
       >
-        <!-- Imagen móvil 4:5 (producto completo, gatillos y etiquetas visibles) -->
-        <div class="relative w-full aspect-[4/5] bg-earth-100">
+        <!-- Imagen móvil 1:1 (cuadrada): hero más compacto, producto visible -->
+        <div class="relative w-full aspect-square bg-earth-100">
           <picture class="absolute inset-0 block">
             <source
               v-if="avifSrcset(mobileImage(slide), MOBILE_AVIF_WIDTHS)"
@@ -173,9 +173,9 @@
             />
           </picture>
 
-          <!-- Velo marfil degradado desde abajo (legibilidad del texto) -->
+          <!-- Velo marfil degradado desde abajo (legibilidad del texto, menos opaco) -->
           <div
-            class="absolute inset-0 bg-gradient-to-t from-[#FAF8F5] via-[#FAF8F5]/75 to-transparent"
+            class="absolute inset-0 bg-gradient-to-t from-[#FAF8F5]/95 via-[#FAF8F5]/50 via-40% to-transparent to-75%"
             aria-hidden="true"
           ></div>
 
