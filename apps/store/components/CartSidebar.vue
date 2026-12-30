@@ -33,7 +33,7 @@
 
       <!-- Contenido + Footer en flex col -->
       <div class="flex flex-col h-[calc(100%-73px)]">
-        <!-- 🚚 Barra de progreso doble hito ($299 recoge / $699 domicilio) -->
+        <!-- 🚚 Barra de progreso doble hito ($399 recoge / $695 domicilio) -->
         <div v-if="cart.hasItems" class="px-6 pt-4 pb-2">
           <div class="rounded-xl p-3" :class="freeShippingUnlocked ? 'bg-green-50' : 'bg-primary-50/70'">
             <p class="text-xs font-medium leading-snug" :class="freeShippingUnlocked ? 'text-green-700' : 'text-primary-700'">
@@ -56,7 +56,7 @@
                 :style="{ left: `calc(${pointMilestoneLeft}% - 6px)` }"
                 :title="`$${pointPostFreeMin} Recoge cerca de ti`"
               ></div>
-              <!-- Hito $699 (domicilio) -->
+              <!-- Hito $695 (domicilio) -->
               <div
                 class="absolute top-1/2 -translate-y-1/2 right-0 w-3 h-3 rounded-full border-2 transition-colors"
                 :class="freeShippingUnlocked ? 'border-primary-600 bg-primary-600' : 'border-primary-200 bg-white'"
@@ -431,7 +431,7 @@ watch(cpInput, (v) => {
   }
 })
 
-// ---------- Barra de progreso doble hito ($299 / $699) ----------
+// ---------- Barra de progreso doble hito ($399 / $695) ----------
 const noCoverage = computed(() => shippingCoverage.value === false)
 const homeProgress = computed(() => Math.min(100, (subtotal.value / freeShippingMin.value) * 100))
 const pointMilestoneLeft = computed(() => Math.min(100, (pointPostFreeMin.value / freeShippingMin.value) * 100))

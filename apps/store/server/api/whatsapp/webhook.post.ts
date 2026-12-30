@@ -47,6 +47,15 @@ export default defineEventHandler(async (event) => {
       for (const message of messages) {
         // Ignorar el eco de nuestros propios mensajes salientes.
         if (businessNumberId && String(message?.from || '') === businessNumberId) continue
+        console.log(
+          '[whatsapp-webhook] entrante:',
+          JSON.stringify({
+            from: message?.from,
+            type: message?.type,
+            text: message?.text?.body,
+            button: message?.interactive?.button_reply?.id,
+          })
+        )
         try {
           await handleIncomingMessage(config, message)
         } catch (e: any) {
@@ -59,6 +68,14 @@ export default defineEventHandler(async (event) => {
   // 200 siempre: si un envío falló ya quedó logueado; no queremos reintentos de Meta.
   return { received: true }
 })
+
+async function sendLogged(label: string, promise: Promise<{ sent: boolean; error?: string }>) {
+  const res = await promise
+  if (!res?.sent) {
+    console.error(`[whatsapp-webhook] fallo envío (${label}):`, res?.error)
+  }
+  return res
+}
 
 async function handleIncomingMessage(config: any, message: any) {
   const to = String(message?.from || '').trim()
@@ -84,18 +101,24 @@ async function handleIncomingMessage(config: any, message: any) {
 
 async function handleButtonReply(config: any, to: string, id: string) {
   if (id === 'track_order') {
-    await sendWhatsAppText(
-      config,
-      to,
-      '📦 Para rastrear tu pedido, envíame tu número de pedido (por ejemplo PIT-1234) y te digo el estatus.'
+    await sendLogged(
+      'track_order',
+      sendWhatsAppText(
+        config,
+        to,
+        '📦 Para rastrear tu pedido, envíame tu número de pedido (por ejemplo PIT-1234) y te digo el estatus.'
+      )
     )
   } else if (id === 'faq') {
-    await sendWhatsAppText(config, to, FAQ_TEXT)
+    await sendLogged('faq', sendWhatsAppText(config, to, FAQ_TEXT))
   } else if (id === 'catalog') {
-    await sendWhatsAppText(
-      config,
-      to,
-      `🛍️ Conoce nuestra colección de fragancias aquí: ${STORE_URL}/catalog`
+    await sendLogged(
+      'catalog',
+      sendWhatsAppText(
+        config,
+        to,
+        `🛍️ Conoce nuestra colección de fragancias aquí: ${STORE_URL}/catalog`
+      )
     )
   } else {
     await sendWelcomeMenu(config, to)
@@ -103,15 +126,18 @@ async function handleButtonReply(config: any, to: string, id: string) {
 }
 
 async function sendWelcomeMenu(config: any, to: string) {
-  await sendWhatsAppInteractive(
-    config,
-    to,
-    '¡Hola! 👋 Bienvenido a PITAYA LAB. ¿En qué podemos ayudarte?',
-    [
-      { id: 'track_order', title: '📦 Rastrear pedido' },
-      { id: 'faq', title: '❓ Dudas frecuentes' },
-      { id: 'catalog', title: '🛍️ Ver catálogo' },
-    ]
+  await sendLogged(
+    'welcome_menu',
+    sendWhatsAppInteractive(
+      config,
+      to,
+      '¡Hola! 👋 Bienvenido a PITAYA LAB. ¿En qué podemos ayudarte?',
+      [
+        { id: 'track_order', title: '📦 Rastrear pedido' },
+        { id: 'faq', title: '❓ Dudas frecuentes' },
+        { id: 'catalog', title: '🛍️ Ver catálogo' },
+      ]
+    )
   )
 }
 
@@ -150,16 +176,22 @@ async function sendOrderStatus(config: any, to: string, orderNumber: string) {
     .maybeSingle()
 
   if (error || !data) {
-    await sendWhatsAppText(
-      config,
-      to,
-      `No encontré un pedido con el número ${orderNumber}. Verifica que esté bien escrito (ej. PIT-1234) o escríbenos tu correo para ayudarte.`
+    await sendLogged(
+      'order_not_found',
+      sendWhatsAppText(
+        config,
+        to,
+        `No encontré un pedido con el número ${orderNumber}. Verifica que esté bien escrito (ej. PIT-1234) o escríbenos tu correo para ayudarte.`
+      )
     )
     return
   }
 
   const label = STATUS_LABELS[String(data.fulfillment_status || '')] || 'en proceso'
-  await sendWhatsAppText(config, to, `📦 Pedido ${data.order_number}: está ${label}.`)
+  await sendLogged(
+    'order_status',
+    sendWhatsAppText(config, to, `📦 Pedido ${data.order_number}: está ${label}.`)
+  )
 }
 
 const FAQ_TEXT = [

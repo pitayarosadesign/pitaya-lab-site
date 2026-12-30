@@ -423,8 +423,8 @@ function getDefaultContent(type) {
         title: 'Envíos seguros a todo México',
         subtitle: 'Recibe tus productos de forma rápida y confiable',
         features: [
-          { icon: 'truck', title: 'Envío gratis', description: 'En todas tus compras mayores a $299 MXN' },
-          { icon: 'package', title: 'Costo simbólico', description: 'Compras menores a $299 solo $50 MXN' },
+          { icon: 'truck', title: 'Envío gratis', description: 'En todas tus compras mayores a $695 MXN' },
+          { icon: 'package', title: 'Costo simbólico', description: 'Compras menores a $695 solo $50 MXN' },
           { icon: 'clock', title: '3 a 5 días hábiles', description: 'Entregamos a todo México' },
         ],
       },

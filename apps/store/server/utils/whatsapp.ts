@@ -4,11 +4,12 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 // de firma del webhook. Solo se usa cuando WHATSAPP_API_TOKEN y
 // WHATSAPP_PHONE_NUMBER_ID están configuradas.
 
-/** Normaliza un teléfono mexicano a E.164 (52 + 10 dígitos). */
+/** Normaliza un teléfono mexicano a E.164 (acepta el "1" móvil: 521 + 10 dígitos). */
 export function normalizeWaPhone(phone: string): string | null {
   const digits = String(phone || '').replace(/\D/g, '')
   if (digits.length === 10) return `52${digits}`
   if (digits.length === 12 && digits.startsWith('52')) return digits
+  if (digits.length === 13 && digits.startsWith('521')) return digits
   return null
 }
 

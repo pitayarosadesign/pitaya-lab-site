@@ -164,7 +164,7 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 
 ## 4. Reglas de envío (site_config.shipping)
 
-- Claves: `free_shipping_min` (799, domicilio gratis), `shipping_fee` (99, estándar), `point_post_free_min` (299, Punto Post gratis desde este monto).
+- Claves: `free_shipping_min` (695, domicilio gratis), `shipping_fee` (99, estándar), `point_post_free_min` (399, Punto Post gratis desde este monto).
 - Punto Post: disponible a cualquier monto (sujeto a cobertura CP), cobra la tarifa cotizada por Envía y es gratis solo desde `point_post_free_min`.
 - Configurable en **Admin → Editor del Sitio → Globales → Envíos** (`ShippingEditor.vue`). La leyenda del carrito usa `shipping_fee` como "desde $X".
 

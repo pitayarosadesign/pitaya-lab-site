@@ -70,9 +70,9 @@ const supabase = useSupabase()
 const saving = ref(false)
 
 const defaults = {
-  free_shipping_min: 699,
+  free_shipping_min: 695,
   shipping_fee: 99,
-  point_post_free_min: 299,
+  point_post_free_min: 399,
   point_post_price: 65,
 }
 

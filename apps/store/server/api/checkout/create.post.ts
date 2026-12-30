@@ -144,9 +144,9 @@ export default defineEventHandler(async (event) => {
         .select('value')
         .eq('key', 'shipping')
         .maybeSingle()
-      const freeMin = typeof shipCfg?.value?.free_shipping_min === 'number' ? shipCfg.value.free_shipping_min : 799
+      const freeMin = typeof shipCfg?.value?.free_shipping_min === 'number' ? shipCfg.value.free_shipping_min : 695
       const shipFee = typeof shipCfg?.value?.shipping_fee === 'number' ? shipCfg.value.shipping_fee : 99
-      const pointPostFreeMin = typeof shipCfg?.value?.point_post_free_min === 'number' ? shipCfg.value.point_post_free_min : 299
+      const pointPostFreeMin = typeof shipCfg?.value?.point_post_free_min === 'number' ? shipCfg.value.point_post_free_min : 399
 
       const isPickup = String(shippingMethod) === 'pickup'
       if (isPickup) {
