@@ -2,7 +2,39 @@
 
 Notas de arquitectura e integraciones para referencia en futuras sesiones.
 
-## Meta Pixel + API de Conversiones (CAPI)
+## 0. Índice Rápido y Mapa de Dependencias
+
+> **Límite estricto §0 (4 KB / 4096 bytes):** Nunca agregues detalles largos, tablas de env vars ni rutas completas aquí. Si añades un módulo nuevo, agrega una sola fila compacta y manda el detalle a su propia sección numerada (`§N`). Verifica que el prefijo hasta el final de §0 pese menos de 4096 bytes.
+
+**Regla de lectura mínima:** lee solo esta sección 0 primero; identifica el/los módulo(s) de la tarea y consulta únicamente esas secciones.
+
+**Mapa de frentes:**
+- `apps/store` — tienda pública: SSR, carrito, checkout, Meta/CAPI, APIs públicas y `/api/admin/*` protegidas.
+- `apps/admin` — backoffice: UI de gestión + endpoints proxy que reenvían al store con `x-admin-api-token`.
+- **Duplicados en ambos frentes:** `abandonedCartTemplates.ts` y `whatsapp.ts` existen en store y admin; **si editas uno, sincroniza la copia del otro frente** (pares exactos en §14).
+- **Frente en la tabla:** `store` = solo tienda · `admin` = solo backoffice · `ambos [proxy]` = admin reenvía al store.
+
+### Tabla de Impacto
+
+| Módulo (§) | Frente | Dependencias que afecta | Verificar si se modifica |
+|---|---|---|---|
+| Meta Pixel + CAPI (§1) | store | Kits (§3) `content_ids` `sku\|\|id`; Cupones (§9)/Pop-up (§10) eventos checkout; Envía (§2) `Purchase` | `content_ids` vs feed `/api/meta/catalog.json`; dedupe `event_id`; env CAPI |
+| Envía Fulfillment (§2) | ambos [proxy] | Kits (§3) SKU; envío (§4) Punto Post + `SHIPPING_ORIGIN_ZIP`; Webhook WA (§12) `fulfillment_status`; checkout (§5) | `envia_variant_id`+`stock`; flag `ENVIA_FULFILLMENT_ENABLED`; contrato webhooks |
+| Kits virtuales (§3) | ambos [proxy] | Envía (§2) `.xlsx`/SKU; Meta Pixel (§1) `content_ids`; checkout (§5) `getKitStockMap` | migraciones `044`/`045`; `kitStock.ts`; SKU del kit en Envía |
+| Reglas de envío (§4) | ambos [proxy] | Envía (§2) tarifa Punto Post; Cupones (§9) `free_shipping`; checkout (§5) leyenda | claves `free_shipping_min`/`shipping_fee`/`point_post_free_min`; `ShippingEditor.vue` |
+| Carritos abandonados (§5) | store | Correo (§6) y WhatsApp (§11); cron (§13); webhook Stripe (§2) `converted`/`superseded` | `client_token` en `clearCart`; `upsertAbandonedCart`; migración `054` |
+| Correo de recuperación (§6) | ambos [proxy] | Carritos (§5); cron (§13); Resend (§7) `send-email` | `abandonedCartTemplates.ts`; marcadores `[Nombre]`/`[Lista]`/`[TOKEN]`; `contacted` |
+| Correos Resend (§7) | ambos [proxy] | Recuperación (§6); tracking/delivered (§2); checkout; Seguridad (§8) | `{ data, error }`; `RESEND_API_KEY`; nombre exacto `ADMIN_API_TOKEN` |
+| Seguridad interna (§8) | ambos [proxy] | `/api/admin/*` del store (§6, §7, newsletter); WhatsApp (§11) | `x-admin-api-token` + `timingSafeEqual`; token en Vercel tienda Y admin |
+| Cupones (§9) | ambos [proxy] | Pop-up (§10) `BIENVENIDO10`; cron (§13) `VUELVE10`; checkout (§5); envío (§4) `free_shipping` | `findValidCoupon`; migraciones `052`/`060`; `computeDiscount` |
+| Pop-up de bienvenida (§10) | store | Cupones (§9); checkout (§5) `pitaya-coupon`; Meta Pixel (§1); newsletter | `welcomeCouponCode`; `pitaya-promo-seen` (4 s/7 días); `POST /api/promotions/welcome` |
+| WhatsApp carrito (§11) | ambos [proxy] | Carritos (§5); cron (§13); Webhook WA (§12) | `normalizeWaPhone`; plantilla `abandoned_cart_recovery`; `WHATSAPP_*` en tienda Y admin |
+| Webhook WhatsApp (§12) | store | Envía (§2) `track_order` → `fulfillment_status`; WhatsApp (§11) utils | `WHATSAPP_VERIFY_TOKEN`/`WHATSAPP_APP_SECRET`; callback `/api/whatsapp/webhook`; campo `messages` |
+| Automatización cron (§13) | store | Carritos (§5); Correo (§6); WhatsApp (§11); Cupones (§9) `VUELVE10` | `CRON_SECRET`; `contacted_stage` (061); cron-job.org 30 min |
+
+---
+
+## 1. Meta Pixel + API de Conversiones (CAPI)
 
 ### Datos clave
 - Pixel ID: `1031196445800113`
@@ -54,7 +86,9 @@ Eventos cableados:
 - ✅ Píxel base en head, eventos de conversión, CAPI, `content_ids` alineados, `em`/`ph` hasheados.
 - Dataset Quality se consulta desde el panel de Meta (sin pendientes de código).
 
-## Envía Fulfillment (3PL)
+---
+
+## 2. Envía Fulfillment (3PL)
 
 ### Datos clave
 - Base API: `https://apifulfillment.envia.com` (sandbox: `https://fulfillment-api-test.envia.com`).
@@ -115,7 +149,9 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 ### Pendiente
 - Envía.com **tracking** (guías de paquetería) es OTRO producto distinto: endpoint `POST /api/shipping/envia-webhook` (`apps/store/server/api/shipping/envia-webhook.post.ts`).
 
-## Kits virtuales (bundles por disponibilidad)
+---
+
+## 3. Kits virtuales (bundles por disponibilidad)
 
 - Un kit es un `products` con `is_kit = true`, SKU propio y una variante espejo (mismo SKU). Se vende como producto normal en la tienda.
 - Componentes: tabla `kit_items(kit_product_id, component_variant_id, quantity, sort_order)` (migraciones `044_kit_items.sql` + `045_kit_items_variant.sql`). Cada componente es una VARIANTE (SKU específico, ej. 250 ml), no un producto genérico.
@@ -124,13 +160,17 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - Gestión: admin → **Kits** (`apps/admin/pages/kits/index.vue` + `apps/admin/server/api/kits/*`). Crear/editar/eliminar/registrar sin tocar código.
 - ✅ Migraciones `044_kit_items.sql` y `045_kit_items_variant.sql` aplicadas en Supabase.
 
-## Reglas de envío (site_config.shipping)
+---
+
+## 4. Reglas de envío (site_config.shipping)
 
 - Claves: `free_shipping_min` (799, domicilio gratis), `shipping_fee` (99, estándar), `point_post_free_min` (299, Punto Post gratis desde este monto).
 - Punto Post: disponible a cualquier monto (sujeto a cobertura CP), cobra la tarifa cotizada por Envía y es gratis solo desde `point_post_free_min`.
 - Configurable en **Admin → Editor del Sitio → Globales → Envíos** (`ShippingEditor.vue`). La leyenda del carrito usa `shipping_fee` como "desde $X".
 
-## Carritos abandonados: captura temprana + upsert
+---
+
+## 5. Carritos abandonados: captura temprana + upsert
 
 ### Flujo
 - `client_token` (localStorage `pitaya-cart-token`, UUID del navegador) identifica la fila de `abandoned_carts` de cada sesión. Se crea en `cart.init()` y se **regenera en `cart.clearCart()`** (que `checkout/success.vue` ejecuta al montar) para que el token de una compra terminada no "resetee" su fila convertida.
@@ -151,15 +191,19 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - ✅ Migración `054_abandoned_carts_client_token.sql` aplicada en Supabase.
 - ⏳ Definir retención/limpieza de carritos `open` viejos (PII de no-compradores). El `beforeunload` + `sendBeacon` para cubrir el blur incompleto quedó descartado por ahora.
 
-## Envío de correo de recuperación (carritos abandonados)
+---
+
+## 6. Envío de correo de recuperación (carritos abandonados)
 
 - Botón "✉️ Enviar correo" en `apps/admin/pages/carts/index.vue` → modal con plantilla editable (Recordatorio / Empujón final 10%) y marcadores `[Nombre]`, `[Lista de productos del carrito]`, `[TOKEN]`.
 - Plantillas compartidas: `apps/admin/server/utils/abandonedCartTemplates.ts` (usadas por `carts/templates.get.ts` y `carts/send.post.ts`).
 - `apps/admin/server/api/carts/send.post.ts`: renderiza el HTML (productos + botón de recuperación) y reenvía al store; marca el carrito `contacted`.
 - `apps/store/server/api/admin/send-email.post.ts`: envía por Resend envuelto en `emailLayout`, usando el remitente de `email_config`.
-- Además del botón manual, existe **automatización por cron** (recordatorio 2h + empujón 24h + WhatsApp). Ver «Automatización de carritos abandonados (cron)» más abajo.
+- Además del botón manual, existe **automatización por cron** (recordatorio 2h + empujón 24h + WhatsApp). Ver §13 «Automatización de carritos abandonados (cron)».
 
-## Correos (Resend): gotchas y variables
+---
+
+## 7. Correos (Resend): gotchas y variables
 
 ### Patrón del SDK de Resend v6
 - `resend.emails.send()` **no lanza** ante errores de API (dominio/remitente no verificado, cuota, key inválida); devuelve `{ data, error }`.
@@ -178,14 +222,18 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - `055_abandoned_carts_contacted_at.sql`: agrega `contacted_at` (la tabla solo tenía `recovered_at`). Aplicada en Supabase.
 - Los estados `converted`/`superseded`/`expired` solo escriben `status` + `updated_at` (sin columnas `*_at` dedicadas).
 
-## Seguridad de endpoints internos (admin ↔ store)
+---
+
+## 8. Seguridad de endpoints internos (admin ↔ store)
 
 - Token compartido `ADMIN_API_TOKEN` (secreto; en `.env` local y en Vercel, proyectos tienda y admin). No va en git.
 - Store: `apps/store/server/utils/requireAdminApiToken.ts` valida el header `x-admin-api-token` con `timingSafeEqual` (fail closed: 503 si no está configurado, 401 si no coincide). Protege todos los `/api/admin/*` del store: `newsletter`, `send-tracking-email`, `send-delivered-email`, `test-email`, `send-email`.
 - Admin: los proxies (`customers/newsletter.post.ts`, `carts/send.post.ts`, `orders/send-tracking-email.post.ts`, `orders/send-delivered-email.post.ts`, `admin/test-email.post.ts`) reenvían al store con ese header.
 - Panel admin: protegido en Vercel con **Deployment Protection → All Deployments + Vercel Authentication** (cubre también los `/api/*` del admin). La tienda pública **no** debe llevar esta protección.
 
-## Cupones: validación server-side y «solo nuevos clientes»
+---
+
+## 9. Cupones: validación server-side y «solo nuevos clientes»
 
 ### Tabla y columnas
 - `coupons` (migración 001) con `max_uses_per_customer` (052) y `new_customer_only` (060).
@@ -199,7 +247,9 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 ### Admin
 - `apps/admin/pages/coupons/index.vue` + `apps/admin/server/api/coupons/*`: toggle «Solo nuevos clientes», badge ámbar en la lista y `new_customer_only` persistido en POST/PUT.
 
-## Pop-up de bienvenida (10% primer pedido)
+---
+
+## 10. Pop-up de bienvenida (10% primer pedido)
 
 - Componente `apps/store/components/PromoPopup.vue`, montado en `apps/store/layouts/default.vue` (todo el sitio).
 - Aparece a los 4 s, una vez cada 7 días (localStorage `pitaya-promo-seen`).
@@ -207,7 +257,9 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - Captura de email opcional → `POST /api/promotions/welcome` (`apps/store/server/api/promotions/welcome.post.ts`) → guarda en `newsletter_subscribers` (check-then-insert).
 - Auto-aplica en checkout: guarda `pitaya-coupon` en localStorage; `pages/checkout/index.vue` lo lee en `onMounted` (además del `?coupon=`).
 
-## WhatsApp en carrito abandonado
+---
+
+## 11. WhatsApp en carrito abandonado
 
 ### Envío manual (admin)
 - Botón «💬 WhatsApp» en `apps/admin/pages/carts/index.vue` (visible si el carrito tiene `customer_phone`).
@@ -223,7 +275,9 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - `WHATSAPP_API_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` (requeridos para envío automático; sin ellas solo email).
 - `WHATSAPP_TEMPLATE_NAME` (default `abandoned_cart_recovery`).
 
-## Webhook de WhatsApp (mensajes entrantes + botones interactivos)
+---
+
+## 12. Webhook de WhatsApp (mensajes entrantes + botones interactivos)
 
 ### Qué hace
 - `apps/store/server/api/whatsapp/webhook.get.ts` → handshake de verificación (`hub.mode` / `hub.verify_token` / `hub.challenge`).
@@ -240,7 +294,9 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - `WHATSAPP_VERIFY_TOKEN` (inventado, ej. `openssl rand -hex 32`).
 - `WHATSAPP_APP_SECRET` (Secreto de la app en Meta → panel de la app → Configuración → Básica). Recomendado para verificar la firma `X-Hub-Signature-256`; sin él, el webhook procesa sin verificar (solo para pruebas).
 
-## Automatización de carritos abandonados (cron)
+---
+
+## 13. Automatización de carritos abandonados (cron)
 
 ### Endpoint
 - `apps/store/server/api/carts/automation.get.ts` (GET). Vive en el **store** (público), NO en el admin (está detrás de Vercel Authentication y bloquearía el cron).
@@ -259,3 +315,51 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 
 ### Probar sin esperar
 - Insertar un carrito de prueba con `created_at = NOW() - INTERVAL '3 hours'` (recordatorio) o `- '25 hours'` + `contacted_stage='reminder'` (empujón final), luego correr el curl autenticado.
+
+---
+
+## 14. Infraestructura y Env Vars por Proyecto
+
+Resumen consolidado por proyecto de Vercel (detalle por módulo en §1-§13).
+
+### Vercel — proyecto TIENDA (`apps/store`)
+
+| Variable | Secreto | Módulo |
+|---|---|---|
+| `FACEBOOK_PIXEL_ID` / `META_CAPI_ACCESS_TOKEN` | sí | Meta Pixel (§1) |
+| `NUXT_PUBLIC_FB_PIXEL_ID` | no | Meta Pixel (§1) |
+| `ENVIA_FULFILLMENT_TOKEN` | sí | Envía (§2) |
+| `ENVIA_FULFILLMENT_API_BASE` | no | Envía (§2) |
+| `ENVIA_FULFILLMENT_COMPANY_ID` / `ENVIA_FULFILLMENT_WAREHOUSE_ID` / `ENVIA_FULFILLMENT_SHOP_ID` | no | Envía (§2) |
+| `ENVIA_FULFILLMENT_ENABLED` | no | Envía (§2) — también en admin |
+| `SHIPPING_ORIGIN_ZIP` | no | Reglas de envío (§4) |
+| `RESEND_API_KEY` | sí | Correos (§7) |
+| `ADMIN_API_TOKEN` | sí | Seguridad (§8) — también en admin |
+| `WHATSAPP_VERIFY_TOKEN` | sí | Webhook WhatsApp (§12) |
+| `WHATSAPP_APP_SECRET` | sí | Webhook WhatsApp (§12) |
+| `WHATSAPP_API_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` | sí | WhatsApp (§11) — también en admin |
+| `WHATSAPP_TEMPLATE_NAME` | no | WhatsApp (§11) — también en admin |
+| `NUXT_PUBLIC_WELCOME_COUPON_CODE` | no | Pop-up (§10) |
+| `CRON_SECRET` | sí | Cron (§13) — solo tienda |
+
+### Vercel — proyecto ADMIN (`apps/admin`)
+
+| Variable | Secreto | Módulo |
+|---|---|---|
+| `ADMIN_API_TOKEN` | sí | Seguridad (§8) |
+| `ENVIA_FULFILLMENT_ENABLED` | no | Envía (§2) |
+| `WHATSAPP_API_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` | sí | WhatsApp (§11) |
+| `WHATSAPP_TEMPLATE_NAME` | no | WhatsApp (§11) |
+
+### Notas de infraestructura
+- `.env` local solo aplica en desarrollo; en producción se configura en Vercel → Settings → Environment Variables.
+- `ADMIN_API_TOKEN` debe tener **nombre exacto** en ambos proyectos: un typo provoca `503 "Token de admin no configurado en el servidor"` en todos los `/api/admin/*`.
+- Panel admin: Deployment Protection → All Deployments + Vercel Authentication (cubre también `/api/*`). La tienda pública **no** debe llevar esa protección.
+- Cron: Vercel Hobby solo permite crons diarios → se usa cron-job.org cada 30 min (ver §13).
+
+### Archivos duplicados (sincronización obligatoria)
+Regla: Si modificas un archivo duplicado (ej. `whatsapp.ts`, `abandonedCartTemplates.ts`) en `apps/store` o `apps/admin`, verifica y sincroniza obligatoriamente su copia en el otro frente antes de terminar.
+
+Pares exactos:
+- `apps/store/server/utils/whatsapp.ts` ↔ `apps/admin/server/utils/whatsapp.ts`
+- `apps/store/server/utils/abandonedCartTemplates.ts` ↔ `apps/admin/server/utils/abandonedCartTemplates.ts`
