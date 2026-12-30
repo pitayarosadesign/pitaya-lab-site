@@ -147,3 +147,27 @@ body {
   animation-iteration-count: infinite;
 }
 
+/* ========================================
+   Safelist de clases dinámicas (Tailwind v4)
+   ========================================
+   El editor del sitio guarda clases Tailwind como texto en Supabase
+   (hero.overlay_gradient, hero.bg_color, etc.). Tailwind solo genera las
+   utilidades que "ve" en el código, así que esos gradientes se purgaban en
+   producción y el cambio no se reflejaba en la tienda. `@source inline()`
+   expande las llaves en build-time y garantiza que existan. */
+
+/* Direcciones de gradiente */
+@source inline("bg-gradient-to-{r,l,t,b,br,bl,tr,tl}");
+@source inline("bg-linear-to-{r,l,t,b,br,bl,tr,tl}");
+
+/* Paradas de gradiente (from/via/to) de la paleta del tema */
+@source inline("{from,via,to}-{earth-50,earth-100,earth-200,earth-800,earth-900,earth-950,primary-900,primary-950,black,white}/{0..100..10}");
+@source inline("{from,via,to}-{earth-950,earth-900,black,white}/{5,95}");
+@source inline("{from,via,to}-transparent");
+/* Colores arbitrarios de marca (marfil y café): la expansión con llaves no
+   funciona con valores arbitrarios, así que van listados explícitamente. */
+@source inline("from-[#FAF8F5]/0 from-[#FAF8F5]/10 from-[#FAF8F5]/20 from-[#FAF8F5]/30 from-[#FAF8F5]/40 from-[#FAF8F5]/50 from-[#FAF8F5]/60 from-[#FAF8F5]/70 from-[#FAF8F5]/80 from-[#FAF8F5]/90 from-[#FAF8F5]/95 from-[#FAF8F5]/100 via-[#FAF8F5]/0 via-[#FAF8F5]/10 via-[#FAF8F5]/20 via-[#FAF8F5]/30 via-[#FAF8F5]/40 via-[#FAF8F5]/50 via-[#FAF8F5]/60 via-[#FAF8F5]/70 via-[#FAF8F5]/80 via-[#FAF8F5]/90 via-[#FAF8F5]/95 via-[#FAF8F5]/100 to-[#FAF8F5]/0 to-[#FAF8F5]/10 to-[#FAF8F5]/20 to-[#FAF8F5]/30 to-[#FAF8F5]/40 to-[#FAF8F5]/50 to-[#FAF8F5]/60 to-[#FAF8F5]/70 to-[#FAF8F5]/80 to-[#FAF8F5]/90 to-[#FAF8F5]/95 to-[#FAF8F5]/100");
+@source inline("from-[#2F221B]/0 from-[#2F221B]/10 from-[#2F221B]/20 from-[#2F221B]/30 from-[#2F221B]/40 from-[#2F221B]/50 from-[#2F221B]/60 from-[#2F221B]/70 from-[#2F221B]/80 from-[#2F221B]/90 from-[#2F221B]/95 from-[#2F221B]/100 via-[#2F221B]/0 via-[#2F221B]/10 via-[#2F221B]/20 via-[#2F221B]/30 via-[#2F221B]/40 via-[#2F221B]/50 via-[#2F221B]/60 via-[#2F221B]/70 via-[#2F221B]/80 via-[#2F221B]/90 via-[#2F221B]/95 via-[#2F221B]/100 to-[#2F221B]/0 to-[#2F221B]/10 to-[#2F221B]/20 to-[#2F221B]/30 to-[#2F221B]/40 to-[#2F221B]/50 to-[#2F221B]/60 to-[#2F221B]/70 to-[#2F221B]/80 to-[#2F221B]/90 to-[#2F221B]/95 to-[#2F221B]/100");
+
+/* Overlay plano (sin gradiente): bg-{color}/{opacidad} */
+@source inline("bg-{earth-950,earth-900,earth-800,primary-900,primary-950,black,white}/{0..100..10}");

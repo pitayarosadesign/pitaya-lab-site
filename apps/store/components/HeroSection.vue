@@ -35,9 +35,11 @@
           />
         </picture>
 
-        <!-- Velo marfil degradado desde la izquierda (contraste del texto) -->
+        <!-- Velo de legibilidad: gradiente configurado en el editor del sitio -->
         <div
-          class="absolute inset-0 bg-gradient-to-r from-[#FAF8F5]/95 via-[#FAF8F5]/70 to-transparent"
+          v-if="overlay_enabled"
+          class="absolute inset-0"
+          :class="overlayClass"
           aria-hidden="true"
         ></div>
 
@@ -52,13 +54,15 @@
               ></span>
               <h1
                 v-if="slide.title"
-                class="font-serif font-bold text-[#2F221B] text-4xl md:text-6xl leading-tight mb-5"
+                class="font-serif font-bold text-4xl md:text-6xl leading-tight mb-5"
+                :class="slideTitleClass"
               >
                 {{ slide.title }}
               </h1>
               <p
                 v-if="slide.subtitle"
-                class="font-sans text-lg md:text-xl text-[#2F221B]/80 leading-relaxed mb-8 max-w-xl"
+                class="font-sans text-lg md:text-xl leading-relaxed mb-8 max-w-xl"
+                :class="slideSubtitleClass"
               >
                 {{ slide.subtitle }}
               </p>
@@ -66,7 +70,8 @@
               <NuxtLink
                 v-if="slide.cta_text && isInternal(slide.cta_link)"
                 :to="slide.cta_link"
-                class="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-[#2F221B] text-[#FAF8F5] font-sans text-base font-semibold transition-all hover:bg-[#C9A227] hover:text-[#2F221B] hover:shadow-xl"
+                class="inline-flex items-center gap-2 px-8 py-4 rounded-full font-sans text-base font-semibold transition-all hover:bg-[#C9A227] hover:text-[#2F221B] hover:shadow-xl"
+                :class="slideCtaClass"
               >
                 {{ slide.cta_text }}
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -78,7 +83,8 @@
                 :href="slide.cta_link"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-[#2F221B] text-[#FAF8F5] font-sans text-base font-semibold transition-all hover:bg-[#C9A227] hover:text-[#2F221B] hover:shadow-xl"
+                class="inline-flex items-center gap-2 px-8 py-4 rounded-full font-sans text-base font-semibold transition-all hover:bg-[#C9A227] hover:text-[#2F221B] hover:shadow-xl"
+                :class="slideCtaClass"
               >
                 {{ slide.cta_text }}
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -173,9 +179,11 @@
             />
           </picture>
 
-          <!-- Velo marfil degradado desde abajo (legibilidad del texto, menos opaco) -->
+          <!-- Velo de legibilidad: gradiente configurado en el editor del sitio -->
           <div
-            class="absolute inset-0 bg-gradient-to-t from-[#FAF8F5]/95 via-[#FAF8F5]/50 via-40% to-transparent to-75%"
+            v-if="overlay_enabled"
+            class="absolute inset-0"
+            :class="overlayClass"
             aria-hidden="true"
           ></div>
 
@@ -188,13 +196,15 @@
             ></span>
             <h1
               v-if="slide.title"
-              class="font-serif font-bold text-[#2F221B] text-3xl leading-tight mb-2"
+              class="font-serif font-bold text-3xl leading-tight mb-2"
+              :class="slideTitleClass"
             >
               {{ slide.title }}
             </h1>
             <p
               v-if="slide.subtitle"
-              class="font-sans text-base text-[#2F221B]/75 leading-relaxed mb-4"
+              class="font-sans text-base leading-relaxed mb-4"
+              :class="slideSubtitleClass"
             >
               {{ slide.subtitle }}
             </p>
@@ -202,7 +212,8 @@
             <NuxtLink
               v-if="slide.cta_text && isInternal(slide.cta_link)"
               :to="slide.cta_link"
-              class="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#2F221B] text-[#FAF8F5] font-sans text-sm font-semibold transition-colors active:bg-[#C9A227] active:text-[#2F221B]"
+              class="inline-flex items-center gap-2 px-7 py-3.5 rounded-full font-sans text-sm font-semibold transition-colors active:bg-[#C9A227] active:text-[#2F221B]"
+              :class="slideCtaClass"
             >
               {{ slide.cta_text }}
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -214,7 +225,8 @@
               :href="slide.cta_link"
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#2F221B] text-[#FAF8F5] font-sans text-sm font-semibold transition-colors active:bg-[#C9A227] active:text-[#2F221B]"
+              class="inline-flex items-center gap-2 px-7 py-3.5 rounded-full font-sans text-sm font-semibold transition-colors active:bg-[#C9A227] active:text-[#2F221B]"
+              :class="slideCtaClass"
             >
               {{ slide.cta_text }}
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -405,6 +417,24 @@ const overlay_enabled = computed(() => {
   return Boolean(g) && g !== 'none'
 })
 const overlayClass = computed(() => (overlay_enabled.value ? props.overlay_gradient : ''))
+
+// El velo configurado puede ser claro (marfil/blanco) u oscuro. Las láminas del
+// carrusel adaptan el color del texto para contrastar con el velo activo, en
+// lugar de asumir siempre el velo marfil como antes.
+const overlayIsLight = computed(() => {
+  const g = (props.overlay_gradient || '').toLowerCase()
+  if (!g || g === 'none') return false
+  // Colores claros: blanco, marfil de marca o escalas bajas del tema.
+  if (/white|\[#faf8f5\]/.test(g)) return true
+  return /\bearth-(50|100|200|300)\b/.test(g)
+    || /\bprimary-(50|100|200)\b/.test(g)
+    || /\bamber-(50|100|200)\b/.test(g)
+})
+
+// Clases literales (no construidas en runtime) para que Tailwind las conserve.
+const slideTitleClass = computed(() => (overlayIsLight.value ? 'text-[#2F221B]' : 'text-[#FAF8F5]'))
+const slideSubtitleClass = computed(() => (overlayIsLight.value ? 'text-[#2F221B]/80' : 'text-[#FAF8F5]/85'))
+const slideCtaClass = computed(() => (overlayIsLight.value ? 'bg-[#2F221B] text-[#FAF8F5]' : 'bg-[#FAF8F5] text-[#2F221B]'))
 
 const contentAlignmentClass = computed(() => (props.text_align === 'center' ? 'text-center' : ''))
 const contentMaxWidthClass = computed(() => (props.text_align === 'center' ? `mx-auto ${props.content_max_width}` : props.content_max_width))

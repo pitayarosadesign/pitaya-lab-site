@@ -32,6 +32,7 @@
           v-else-if="heroPreviewType === 'image' && (section.content.media_url || section.content.media_url_mobile) && !heroPreviewFailed"
           :src="resolvePreviewSrc(section.content.media_url || section.content.media_url_mobile)"
           alt="Vista previa del hero"
+          data-hero-bg
           class="w-full h-full object-cover"
           @error="onPreviewImgError($event)"
         />
@@ -43,16 +44,20 @@
           <span class="text-xs px-4 text-center">No se pudo cargar la imagen. Revisa que la URL sea pública.</span>
         </div>
         <!-- Carrusel -->
-        <div v-else-if="heroPreviewType === 'carousel' && section.content.slides && section.content.slides.length" class="w-full h-full">
+        <div v-else-if="heroPreviewType === 'carousel' && heroPreviewSlides.length" class="w-full h-full">
           <img
-            v-for="(slide, i) in section.content.slides"
+            v-for="(slide, i) in heroPreviewSlides"
             :key="i"
-            :src="resolvePreviewSrc(slide.image)"
+            :src="resolvePreviewSrc(slide.image || slide.image_mobile || slide.media_url)"
             :alt="'Slide ' + (i + 1)"
             class="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
             :class="i === heroPreviewSlide ? 'opacity-100' : 'opacity-0'"
             @error="onPreviewImgError($event)"
           />
+        </div>
+        <!-- Carrusel sin láminas con imagen -->
+        <div v-else-if="heroPreviewType === 'carousel'" class="w-full h-full flex items-center justify-center text-gray-500 text-sm px-4 text-center">
+          <span>🎠 El carrusel no tiene láminas con imagen</span>
         </div>
         <!-- Placeholder si no hay media -->
         <div v-else class="w-full h-full flex items-center justify-center text-gray-500 text-sm">
@@ -162,7 +167,14 @@
               class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm font-mono"
               placeholder="bg-gradient-to-r from-earth-950/70 via-earth-950/50 to-transparent"
             />
-            <p class="text-[11px] text-gray-400 mt-1">Escribe <code>none</code> para desactivarlo, o una clase Tailwind de gradiente/overlay.</p>
+            <p class="text-[11px] text-gray-400 mt-1">
+              Escribe <code>none</code> para desactivarlo, o una clase Tailwind de gradiente/overlay
+              (ej. <code>bg-gradient-to-r from-earth-950/40 via-earth-950/90 to-transparent</code>).
+              Aplica a los tres modos, incluido <strong>Carrusel</strong>.
+              Colores disponibles: <code>earth-50/100/200/800/900/950</code>,
+              <code>primary-900/950</code>, <code>black</code>, <code>white</code>,
+              <code>[#FAF8F5]</code> y <code>[#2F221B]</code> (opacidades de 10 en 10).
+            </p>
     </div>
 
           <!-- Alineación del contenido -->
@@ -1710,16 +1722,27 @@ async function loadCatalogProducts() {
 }
 
 // ---------- Vista previa en vivo del hero ----------
+// Láminas del carrusel que sí tienen imagen: son las únicas previsualizables
+// (las láminas antiguas solo traían `link`).
+const heroPreviewSlides = computed(() => {
+  const slides = Array.isArray(section.content?.slides) ? section.content.slides : []
+  return slides.filter((s) => s && (s.image || s.image_mobile || s.media_url))
+})
+
 // Determina el tipo de media a previsualizar, con la misma lógica de inferencia
 // que usa el store (HeroSection.vue): si media_type dice 'video' pero la URL
 // apunta a una imagen, se muestra la imagen.
 const heroPreviewType = computed(() => {
-  // 'none' / 'carousel' no dependen de media_url: se respetan siempre.
+  // 'none' no depende de media_url: se respeta siempre.
   const mt = section.content?.media_type
-  if (mt === 'none' || mt === 'carousel') return mt
+  if (mt === 'none') return 'none'
   // Con media_url presente, la extensión REAL del archivo es la fuente de
   // verdad (coincide con HeroSection.vue del store).
   const url = section.content?.media_url || section.content?.media_url_mobile
+  // Carrusel: manda el modo elegido. Como red de seguridad también se muestra
+  // el carrusel si hay láminas con imagen y no hay media única, para que la
+  // vista previa no caiga en el placeholder cuando sí hay slides.
+  if (mt === 'carousel' || (heroPreviewSlides.value.length && !url)) return 'carousel'
   if (url) return inferMediaType(url)
   // Sin media_url hay gradiente de color (no se previsualiza media).
   return 'none'
@@ -1739,7 +1762,11 @@ const heroPreviewFailed = ref(false)
 function onPreviewImgError(event) {
   // Marcar la imagen con error para avisar visualmente
   event.target.classList.add('img-error')
-  heroPreviewFailed.value = true
+  // `heroPreviewFailed` es solo para la imagen única de fondo: si falla una
+  // lámina del carrusel no debe invalidar el modo "Imagen".
+  if (event.target?.dataset && 'heroBg' in event.target.dataset) {
+    heroPreviewFailed.value = true
+  }
 }
 
 // Reinicia el flag de error cuando cambia la URL del fondo
@@ -1752,10 +1779,10 @@ watch(
 let heroPreviewTimer = null
 function startHeroPreviewCarousel() {
   stopHeroPreviewCarousel()
-  const slides = section.content?.slides || []
-  if (heroPreviewType.value === 'carousel' && slides.length > 1) {
+  const total = heroPreviewSlides.value.length
+  if (heroPreviewType.value === 'carousel' && total > 1) {
     heroPreviewTimer = setInterval(() => {
-      heroPreviewSlide.value = (heroPreviewSlide.value + 1) % slides.length
+      heroPreviewSlide.value = (heroPreviewSlide.value + 1) % total
     }, 4000)
   }
 }
@@ -1768,7 +1795,7 @@ function stopHeroPreviewCarousel() {
 
 // Reinicia el carrusel cuando cambia el tipo o las slides
 watch(
-  () => [heroPreviewType.value, section.content?.slides?.length],
+  () => [heroPreviewType.value, heroPreviewSlides.value.length],
   () => {
     heroPreviewSlide.value = 0
     startHeroPreviewCarousel()
