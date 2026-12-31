@@ -517,31 +517,6 @@
       </div>
     </div>
 
-    <!-- Colección específica -->
-    <div v-else-if="section.type === 'collection'">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="md:col-span-2">
-          <label class="block text-sm font-medium text-gray-700 mb-1">Colección</label>
-          <select v-model="section.content.collection_id" class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm">
-            <option :value="null">Selecciona una colección...</option>
-            <option v-for="col in collections" :key="col.id" :value="col.id">{{ col.name }}</option>
-          </select>
-        </div>
-        <div class="md:col-span-2">
-          <label class="block text-sm font-medium text-gray-700 mb-1">Título</label>
-          <input v-model="section.content.title" type="text" class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm" />
-        </div>
-        <div class="md:col-span-2">
-          <label class="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
-          <textarea v-model="section.content.description" rows="2" class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm" />
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Máximo de productos</label>
-          <input v-model.number="section.content.max_products" type="number" min="1" max="12" class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-primary-400 outline-none text-sm" />
-        </div>
-      </div>
-    </div>
-
     <!-- Colecciones -->
     <div v-else-if="section.type === 'collections' || section.type === 'scents'">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1497,7 +1472,6 @@ const emit = defineEmits(['save'])
 const section = computed(() => props.section)
 
 const supabase = useSupabase()
-const collections = ref([])
 const categories = ref([])
 
 // Las imágenes del hero/vista previa se guardan con rutas relativas al STORE
@@ -1809,20 +1783,6 @@ onBeforeUnmount(stopHeroPreviewCarousel)
 function inferMediaType(url) {
   const ext = (url || '').split('?')[0].split('.').pop()?.toLowerCase()
   return ['mp4', 'webm', 'mov'].includes(ext) ? 'video' : 'image'
-}
-
-async function loadCollections() {
-  try {
-    const { data, error } = await supabase
-      .from('collections')
-      .select('id, name')
-      .eq('is_active', true)
-      .order('sort_order', { ascending: true })
-    if (error) throw error
-    collections.value = data || []
-  } catch (e) {
-    console.warn('Error cargando colecciones:', e.message)
-  }
 }
 
 async function loadCategories() {
@@ -2314,7 +2274,6 @@ function iconEmoji(icon) {
   return map[icon] || '•'
 }
 
-onMounted(loadCollections)
 onMounted(loadCategories)
 
 // Carga el catálogo de productos cuando el formulario corresponde a una
