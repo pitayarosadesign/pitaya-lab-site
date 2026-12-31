@@ -152,37 +152,68 @@
             </div>
           </div>
 
-          <!-- 3. Nota y regalo -->
-          <div class="bg-white rounded-2xl border border-earth-100 p-6 space-y-4">
-            <h2 class="text-lg font-serif font-bold text-earth-900">3. Nota y regalo</h2>
-            <div>
-              <label class="block text-sm font-medium text-earth-700 mb-1">Nota para tu pedido <span class="text-earth-400 font-normal">(opcional)</span></label>
-              <textarea
-                :value="cart.orderNote"
-                @input="cart.setOrderNote($event.target.value)"
-                rows="2"
-                maxlength="500"
-                placeholder="Instrucciones de entrega, referencias, etc."
-                class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm resize-none transition-all"
-              ></textarea>
-              <p class="text-[11px] text-earth-400 mt-1 text-right">{{ (cart.orderNote || '').length }}/500</p>
-            </div>
+          <!-- 3. Nota y regalo (colapsado por defecto: una sola línea desplegable) -->
+          <div class="bg-white rounded-2xl border border-earth-100">
+            <button
+              type="button"
+              @click="orderExtrasOpen = !orderExtrasOpen"
+              :aria-expanded="orderExtrasOpen"
+              class="w-full flex items-center justify-between gap-3 px-5 py-4 text-left"
+            >
+              <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-earth-700">
+                <span class="text-primary-600 font-bold">{{ orderExtrasOpen ? '−' : '+' }}</span>
+                <span>
+                  Agregar nota o marcar como regalo
+                  <span class="text-earth-400 font-normal">(opcional)</span>
+                </span>
+                <!-- Indicador cuando hay contenido guardado y la sección está colapsada -->
+                <span
+                  v-if="!orderExtrasOpen && hasOrderExtras"
+                  class="inline-flex items-center gap-1 text-xs font-semibold text-primary-600"
+                >
+                  <span class="w-1.5 h-1.5 rounded-full bg-primary-500" aria-hidden="true"></span>
+                  (agregado)
+                </span>
+              </span>
+              <svg
+                class="w-4 h-4 text-earth-400 flex-shrink-0 transition-transform"
+                :class="orderExtrasOpen ? 'rotate-180' : ''"
+                fill="none" stroke="currentColor" viewBox="0 0 24 24"
+              >
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+              </svg>
+            </button>
 
-            <div class="border-t border-earth-100 pt-4 space-y-3">
-              <label class="flex items-center gap-2 cursor-pointer">
-                <input v-model="form.isGift" type="checkbox" class="w-4 h-4 rounded border-earth-300 text-primary-600 focus:ring-primary-500" />
-                <span class="text-sm font-medium text-earth-800">🎁 Este pedido es un regalo</span>
-              </label>
-              <div v-if="form.isGift">
-                <label class="block text-sm font-medium text-earth-700 mb-1">Dedicatoria <span class="text-earth-400 font-normal">(la incluiremos en el paquete)</span></label>
+            <div v-if="orderExtrasOpen" class="px-5 pb-5 space-y-4 border-t border-earth-100 pt-4">
+              <div>
+                <label class="block text-sm font-medium text-earth-700 mb-1">Nota para tu pedido <span class="text-earth-400 font-normal">(opcional)</span></label>
                 <textarea
-                  v-model="form.giftMessage"
+                  :value="cart.orderNote"
+                  @input="cart.setOrderNote($event.target.value)"
                   rows="2"
-                  maxlength="300"
-                  placeholder="Ej. Para Ana, ¡feliz cumpleaños! Con cariño…"
+                  maxlength="500"
+                  placeholder="Instrucciones de entrega, referencias, etc."
                   class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm resize-none transition-all"
                 ></textarea>
-                <p class="text-[11px] text-earth-400 mt-1 text-right">{{ (form.giftMessage || '').length }}/300</p>
+                <p class="text-[11px] text-earth-400 mt-1 text-right">{{ (cart.orderNote || '').length }}/500</p>
+              </div>
+
+              <div class="border-t border-earth-100 pt-4 space-y-3">
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input v-model="form.isGift" type="checkbox" class="w-4 h-4 rounded border-earth-300 text-primary-600 focus:ring-primary-500" />
+                  <span class="text-sm font-medium text-earth-800">🎁 Este pedido es un regalo</span>
+                </label>
+                <div v-if="form.isGift">
+                  <label class="block text-sm font-medium text-earth-700 mb-1">Dedicatoria <span class="text-earth-400 font-normal">(la incluiremos en el paquete)</span></label>
+                  <textarea
+                    v-model="form.giftMessage"
+                    rows="2"
+                    maxlength="300"
+                    placeholder="Ej. Para Ana, ¡feliz cumpleaños! Con cariño…"
+                    class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm resize-none transition-all"
+                  ></textarea>
+                  <p class="text-[11px] text-earth-400 mt-1 text-right">{{ (form.giftMessage || '').length }}/300</p>
+                </div>
               </div>
             </div>
           </div>
@@ -322,6 +353,18 @@ const form = reactive({
 const selectedMethod = ref('standard')
 const selectedBranchId = ref('')
 const checkoutLoading = ref(false)
+
+// 📝 Sección 3 (nota y regalo) colapsada por defecto: mantiene el Resumen
+// con el campo de cupón cerca en móvil.
+const orderExtrasOpen = ref(false)
+
+// True si el cliente ya dejó nota, dedicatoria o marcó el pedido como regalo:
+// la línea colapsada lo señala para que no pase inadvertido.
+const hasOrderExtras = computed(() =>
+  !!String(cart.orderNote || '').trim()
+  || !!String(form.giftMessage || '').trim()
+  || form.isGift
+)
 
 const route = useRoute()
 
