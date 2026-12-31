@@ -2,6 +2,16 @@
 // Carga la paleta de colores desde site_config (clave 'theme') y la aplica
 // como CSS variables en el documento. Si no hay tema configurado, usa los
 // valores por defecto definidos en el CSS.
+
+// Mapeo de presets de forma de botón a su valor CSS de border-radius.
+// Debe coincidir con RADIUS_PRESETS del editor (ThemeButtonsEditor.vue).
+const RADIUS_MAP = {
+  none: '0px',
+  lg: '0.5rem',
+  xl: '0.75rem',
+  full: '9999px',
+}
+
 export default defineNuxtPlugin(async (nuxtApp) => {
   const { $supabase } = nuxtApp
 
@@ -76,6 +86,15 @@ export default defineNuxtPlugin(async (nuxtApp) => {
         loadFont(theme.font_body)
         root.style.setProperty('--font-sans', theme.font_body.family)
         document.body.style.fontFamily = theme.font_body.family
+      }
+
+      // Aplicar aspecto de botones (forma, colores, estilo)
+      if (theme.buttons) {
+        const b = theme.buttons
+        root.style.setProperty('--btn-radius', RADIUS_MAP[b.radius] || '0.75rem')
+        if (b.background) root.style.setProperty('--btn-bg', b.background)
+        if (b.text) root.style.setProperty('--btn-text', b.text)
+        if (b.style) root.dataset.btnStyle = b.style
       }
     }
   } catch (e) {

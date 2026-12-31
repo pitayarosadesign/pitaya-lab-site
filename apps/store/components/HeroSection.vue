@@ -434,7 +434,7 @@ const overlayIsLight = computed(() => {
 // Clases literales (no construidas en runtime) para que Tailwind las conserve.
 const slideTitleClass = computed(() => (overlayIsLight.value ? 'text-[#2F221B]' : 'text-[#FAF8F5]'))
 const slideSubtitleClass = computed(() => (overlayIsLight.value ? 'text-[#2F221B]/80' : 'text-[#FAF8F5]/85'))
-const slideCtaClass = computed(() => (overlayIsLight.value ? 'bg-[#2F221B] text-[#FAF8F5]' : 'bg-[#FAF8F5] text-[#2F221B]'))
+const slideCtaClass = computed(() => (overlayIsLight.value ? 'btn-primary bg-[#2F221B] text-[#FAF8F5]' : 'btn-primary bg-[#FAF8F5] text-[#2F221B]'))
 
 const contentAlignmentClass = computed(() => (props.text_align === 'center' ? 'text-center' : ''))
 const contentMaxWidthClass = computed(() => (props.text_align === 'center' ? `mx-auto ${props.content_max_width}` : props.content_max_width))
@@ -443,7 +443,7 @@ const ctaAlignClass = computed(() => (props.text_align === 'center' ? 'justify-c
 const badgeClass = computed(() => `inline-flex items-center gap-2 px-4 py-2 ${props.badge_style}`)
 const titleClass = computed(() => `font-serif font-bold text-white leading-tight mb-6 ${props.title_style}`)
 const subtitleClass = computed(() => `leading-relaxed mb-10 max-w-2xl drop-shadow-lg ${props.subtitle_style} ${props.subtitle_color}`)
-const primaryCtaClass = computed(() => `inline-flex items-center gap-2 px-8 py-4 rounded-full text-base font-semibold transition-all hover:shadow-xl ${props.primary_cta_style}`)
+const primaryCtaClass = computed(() => `btn-primary px-8 py-4 text-base font-semibold transition-all hover:shadow-xl ${props.primary_cta_style}`)
 const secondaryCtaClass = computed(() => `inline-flex items-center gap-2 px-8 py-4 rounded-full text-base font-semibold transition-all ${props.secondary_cta_style}`)
 
 // ============================================================

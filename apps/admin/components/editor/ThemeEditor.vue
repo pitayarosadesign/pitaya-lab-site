@@ -178,12 +178,16 @@
         </div>
       </div>
     </div>
+
+    <!-- Botones -->
+    <ThemeButtonsEditor v-model="theme.buttons" />
   </div>
 </template>
 
 <script setup>
 import ColorScaleEditor from './ColorScaleEditor.vue'
 import ThemePreview from './ThemePreview.vue'
+import ThemeButtonsEditor from './ThemeButtonsEditor.vue'
 
 const supabase = useSupabase()
 const supabaseAdmin = useSupabaseAdmin()
@@ -212,6 +216,12 @@ const defaultTheme = {
   textColor: '#584236',
   font_heading: { family: "'Playfair Display', Georgia, serif", href: 'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap' },
   font_body: { family: "'Inter', system-ui, sans-serif", href: 'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap' },
+  buttons: {
+    radius: 'xl',
+    background: '#16a34a',
+    text: '#ffffff',
+    style: 'solid',
+  },
 }
 
 // Catálogo de tipografías disponibles (Google Fonts)
@@ -252,6 +262,7 @@ const theme = reactive({
   textColor: defaultTheme.textColor,
   font_heading: { ...defaultTheme.font_heading },
   font_body: { ...defaultTheme.font_body },
+  buttons: { ...defaultTheme.buttons },
 })
 
 async function loadTheme() {
@@ -273,6 +284,7 @@ async function loadTheme() {
       if (saved.textColor) theme.textColor = saved.textColor
       if (saved.font_heading) theme.font_heading = saved.font_heading
       if (saved.font_body) theme.font_body = saved.font_body
+      if (saved.buttons) Object.assign(theme.buttons, saved.buttons)
     }
   } catch (e) {
     console.warn('No se pudo cargar el tema, usando valores por defecto:', e.message)
@@ -299,6 +311,7 @@ async function saveTheme() {
             textColor: theme.textColor,
             font_heading: theme.font_heading,
             font_body: theme.font_body,
+            buttons: { ...theme.buttons },
           },
         }],
       },
@@ -321,6 +334,7 @@ function resetToDefault() {
   theme.textColor = defaultTheme.textColor
   theme.font_heading = { ...defaultTheme.font_heading }
   theme.font_body = { ...defaultTheme.font_body }
+  theme.buttons = { ...defaultTheme.buttons }
 }
 
 // Tipografía seleccionada (para enlazar los selectores con el tema)

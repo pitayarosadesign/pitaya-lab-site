@@ -197,7 +197,7 @@
             <p class="text-sm text-earth-400 mb-6">Agrega productos para empezar a comprar</p>
             <button
               @click="cart.closeCart()"
-              class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-full text-sm font-semibold transition-all"
+              class="btn-primary px-6 py-3 text-sm font-semibold"
             >
               Explorar catálogo →
             </button>
@@ -266,7 +266,7 @@
           <button
             @click="handleCheckout"
             :disabled="checkoutLoading"
-            class="w-full bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-semibold py-4 rounded-2xl transition-all hover:shadow-lg hover:shadow-primary-200 flex items-center justify-center gap-2 text-base"
+            class="w-full btn-primary font-semibold py-4 text-base disabled:cursor-not-allowed"
           >
             <svg v-if="checkoutLoading" class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
