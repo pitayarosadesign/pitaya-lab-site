@@ -216,12 +216,30 @@
                 <span v-if="shippingPrice > 0" class="font-semibold text-earth-900">${{ formatPrice(shippingPrice) }}</span>
                 <span v-else class="font-semibold text-green-600">Gratis</span>
               </div>
+              <!-- 🎟️ Cupón: indicador si ya está aplicado, campo si no -->
               <div v-if="appliedCoupon" class="flex items-center justify-between text-green-700">
                 <span class="flex items-center gap-1.5">
                   🎟️ {{ appliedCoupon.code }}
                   <button type="button" @click="removeCoupon" class="text-[11px] text-earth-400 hover:text-red-500 underline">quitar</button>
                 </span>
                 <span class="font-semibold">−${{ formatPrice(discountAmount) }}</span>
+              </div>
+              <div v-else class="flex items-center gap-2">
+                <input
+                  v-model="couponInput"
+                  type="text"
+                  placeholder="Cupón (ej. BIENVENIDA10)"
+                  class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all"
+                  @keyup.enter="applyCoupon(couponInput.trim())"
+                />
+                <button
+                  type="button"
+                  @click="applyCoupon(couponInput.trim())"
+                  :disabled="couponChecking || !couponInput.trim()"
+                  class="px-3 py-2 rounded-lg bg-earth-100 hover:bg-earth-200 disabled:opacity-50 text-sm font-semibold text-earth-700 transition-colors flex-shrink-0"
+                >
+                  {{ couponChecking ? '…' : 'Aplicar' }}
+                </button>
               </div>
               <p v-if="couponError" class="text-xs text-red-600">{{ couponError }}</p>
               <div class="flex items-center justify-between pt-2 border-t border-earth-100 text-base">
@@ -311,6 +329,7 @@ const route = useRoute()
 const appliedCoupon = ref(null)
 const couponChecking = ref(false)
 const couponError = ref('')
+const couponInput = ref('')
 
 const discountAmount = computed(() => Number(appliedCoupon.value?.discount) || 0)
 

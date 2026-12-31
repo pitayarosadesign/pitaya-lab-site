@@ -150,7 +150,8 @@
           </div>
 
           <!-- ✨ Upsell: productos sugeridos para completar/combinar -->
-          <div v-if="suggestedProducts.length > 0" class="pt-4 mt-2 border-t border-earth-100">
+          <!-- Solo en desktop: en móvil tapa la tarjeta del producto al editar el C.P. -->
+          <div v-if="suggestedProducts.length > 0" class="pt-4 mt-2 border-t border-earth-100 hidden md:block">
             <div class="flex items-center gap-2 mb-3">
               <span class="text-lg">✨</span>
               <h4 class="text-sm font-bold text-earth-800">También te puede gustar</h4>
@@ -278,66 +279,6 @@
             {{ checkoutLoading ? 'Procesando...' : 'Ir a pagar' }}
           </button>
 
-          <!-- 🧾 Detalles (colapsable): entrega, nota, desglose y confianza -->
-          <div class="mt-2">
-            <button
-              @click="showPaymentDetails = !showPaymentDetails"
-              class="w-full flex items-center justify-between text-xs font-medium text-earth-500 hover:text-primary-600 transition-colors py-2"
-              :aria-expanded="showPaymentDetails"
-            >
-              <span>{{ showPaymentDetails ? 'Ocultar detalles' : 'Ver detalles del pedido' }}</span>
-              <svg class="w-4 h-4 transition-transform duration-300" :class="showPaymentDetails ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-              </svg>
-            </button>
-
-            <div v-if="showPaymentDetails" class="pt-2 space-y-3">
-              <!-- Fecha estimada de recepción -->
-              <div
-                v-if="deliveryConfig.enabled && deliveryEstimate"
-                class="rounded-xl border px-3 py-2.5 text-xs bg-primary-50/60 border-primary-100 text-primary-800"
-              >
-                <p class="font-bold leading-snug">
-                  <span class="mr-1">🚚</span>
-                  Entrega estimada el <span class="whitespace-nowrap">{{ deliveryDeadlineText }}</span>
-                </p>
-                <ul class="mt-1.5 space-y-1 font-normal opacity-90">
-                  <li v-if="deliveryEstimate.isBackorder">✨ Elaboración artesanal bajo pedido: Listo en 24-48 hrs hábiles</li>
-                  <li>🚚 Envío Express (1-2 días hábiles{{ deliveryEstimate.isBackorder ? ' tras elaboración' : '' }})</li>
-                  <li v-if="deliveryConfig.localPickupEnabled">📍 Recolección en sucursal o entrega local: Disponible en 24 hrs{{ deliveryEstimate.isBackorder ? ' tras elaboración' : '' }}</li>
-                </ul>
-              </div>
-
-              <!-- Desglose -->
-              <div class="border-t border-earth-100 pt-3">
-                <div class="flex items-center justify-between mb-2">
-                  <span class="text-sm font-medium text-earth-600">Subtotal</span>
-                  <span class="text-sm font-semibold text-earth-900">${{ cart.formattedTotal }}</span>
-                </div>
-                <div class="flex items-center justify-between mb-2">
-                  <span class="text-sm font-medium text-earth-600">Envío</span>
-                  <span class="text-xs font-medium text-earth-500">se calcula al pagar</span>
-                </div>
-                <div class="flex items-center justify-between pt-2 border-t border-earth-100">
-                  <span class="text-base font-bold text-earth-800">Total</span>
-                  <span class="text-base font-bold text-earth-900">${{ cart.formattedTotal }}</span>
-                </div>
-                <p class="text-[11px] text-earth-400 mt-1">IVA incluido · Envío a todo México se calcula con tu código postal</p>
-              </div>
-
-              <!-- 🔒 Confianza de pago -->
-              <div class="flex items-center justify-center gap-2 text-[11px] text-earth-500">
-                <svg class="w-3.5 h-3.5 text-green-600 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/>
-                </svg>
-                <span class="inline-flex items-center gap-1">
-                  <span class="font-semibold text-[#635BFF]">Stripe</span>
-                  : Pago 100% seguro con tarjeta de crédito o débito
-                </span>
-              </div>
-            </div>
-          </div>
-
           <!-- Seguir comprando -->
           <button
             @click="cart.closeCart()"
@@ -359,9 +300,6 @@
 const cart = useCartStore()
 const checkoutLoading = ref(false)
 const isMounted = ref(false)
-
-// Controla el desglose de la compra (subtotal/envío) colapsable en el footer
-const showPaymentDetails = ref(false)
 
 // 💳 Solo Stripe como proveedor de pago
 const paymentProvider = 'stripe'

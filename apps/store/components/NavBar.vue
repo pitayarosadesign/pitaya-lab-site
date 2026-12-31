@@ -6,7 +6,7 @@
          Hasta 3 mensajes genéricos que se desplazan en movimiento continuo.
          Se oculta al hacer scroll para no tapar contenido en móvil/desktop. -->
     <div
-      v-if="shippingBarActive && !scrolled"
+      v-if="shippingBarActive && !scrolled && !isCheckout"
       class="text-white text-center text-xs sm:text-sm py-2 leading-relaxed transition-all duration-300 overflow-hidden"
       :class="!shippingBar.bg_color ? 'bg-gradient-to-r from-primary-900 via-primary-800 to-primary-900' : ''"
       :style="barStyle"
@@ -106,8 +106,8 @@
               </div>
             </div>
           </div>
-          <!-- 🔍 Búsqueda -->
-          <div class="w-44 lg:w-60">
+          <!-- 🔍 Búsqueda (oculta en checkout) -->
+          <div v-if="!isCheckout" class="w-44 lg:w-60">
             <SearchBar />
           </div>
 
@@ -159,8 +159,8 @@
         </div>
       </div>
 
-      <!-- 🔍 Búsqueda móvil -->
-      <div class="md:hidden pb-3">
+      <!-- 🔍 Búsqueda móvil (oculta en checkout) -->
+      <div v-if="!isCheckout" class="md:hidden pb-3">
         <SearchBar />
       </div>
       </div>
@@ -220,7 +220,12 @@
 <script setup>
 const cart = useCartStore()
 const siteConfig = useSiteConfigStore()
+const route = useRoute()
 const AMAZON_LINK = 'https://www.amazon.com.mx/stores/PitayaLab/page/9A7C33BA-7EBF-41E8-9F0F-FEE7FE78A329?'
+
+// En /checkout la cabecera se reduce: sin cinta promocional ni búsqueda, para
+// que los campos del formulario queden arriba en la primera pantalla móvil.
+const isCheckout = computed(() => route.path.startsWith('/checkout'))
 
 const mobileMenuOpen = ref(false)
 const headerRef = ref(null)
