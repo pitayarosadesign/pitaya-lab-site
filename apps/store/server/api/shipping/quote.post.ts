@@ -78,6 +78,14 @@ function isOcurreRate(rate: any) {
   return /_oc$/i.test(service) || /ocurr/i.test(desc)
 }
 
+// Envía devuelve la fecha con hora/zona (o como objeto { date }). Nos quedamos
+// solo con la parte YYYY-MM-DD para mostrarla sin desfases de zona horaria.
+function normalizeDeliveryDate(value: any) {
+  const s = String(value ?? '').trim()
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : null
+}
+
 function normalizeRate(carrier: string, rate: any) {
   return {
     carrier,
@@ -85,7 +93,7 @@ function normalizeRate(carrier: string, rate: any) {
     service: rate.service || '',
     serviceDescription: rate.serviceDescription || '',
     deliveryEstimate: rate.deliveryEstimate || '',
-    deliveryDate: rate.deliveryDate?.date || rate.deliveryDate || null,
+    deliveryDate: normalizeDeliveryDate(rate.deliveryDate?.date ?? rate.deliveryDate),
     price: rate.totalPrice ?? rate.basePrice ?? 0,
     currency: rate.currency || 'MXN',
   }

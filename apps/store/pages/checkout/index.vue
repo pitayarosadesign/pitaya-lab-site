@@ -149,7 +149,7 @@
                 </span>
                 <span class="block text-xs text-earth-500 mt-0.5">
                   {{ m.typeText }} · Entrega {{ m.deliveryEstimate }}
-                  <template v-if="estimatedDeliveryDate(m.deliveryEstimate)"> ({{ formatDate(estimatedDeliveryDate(m.deliveryEstimate)) }})</template>
+                  <template v-if="deliveryDateText(m)"> ({{ deliveryDateText(m) }})</template>
                   <template v-if="quoteLoading && !quote"> · cotizando…</template>
                 </span>
               </span>
@@ -482,6 +482,7 @@ const shippingMethods = computed(() => [
     price: standardPrice.value,
     available: true,
     deliveryEstimate: quote.value?.methods?.standard?.deliveryEstimate || '1-3 días hábiles',
+    deliveryDate: quote.value?.methods?.standard?.deliveryDate || null,
   },
   {
     key: 'pickup',
@@ -493,6 +494,7 @@ const shippingMethods = computed(() => [
     // se cotiza, se muestra optimista y se confirma al escribir el CP).
     available: quote.value ? quote.value.methods?.pickup?.available !== false : true,
     deliveryEstimate: pickupCheapest.value?.deliveryEstimate || '1-5 días hábiles',
+    deliveryDate: pickupCheapest.value?.deliveryDate || null,
   },
 ])
 
@@ -942,6 +944,13 @@ function estimatedDeliveryDate(estimate) {
   const mm = String(d.getMonth() + 1).padStart(2, '0')
   const dd = String(d.getDate()).padStart(2, '0')
   return `${d.getFullYear()}-${mm}-${dd}`
+}
+
+// Fecha entre paréntesis en los métodos de envío: prioriza la fecha exacta de
+// Envía (deliveryDate, ya normalizada a YYYY-MM-DD) y, si no viene, cae al
+// cálculo local (base hábil + días hábiles del rango de Envía).
+function deliveryDateText(m) {
+  return formatDate(m.deliveryDate) || formatDate(estimatedDeliveryDate(m.deliveryEstimate))
 }
 
 onMounted(() => {
