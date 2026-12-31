@@ -179,16 +179,46 @@
               </p>
             </div>
 
-            <!-- Descripción -->
-            <p class="text-earth-600 leading-relaxed mb-6">
-              {{ product.description }}
-            </p>
+            <!-- Descripción: el texto viene de Supabase con saltos de línea
+                 reales (\n), así que el párrafo usa whitespace-pre-line para
+                 separar párrafos, encabezados y viñetas. Arranca colapsada
+                 para que el selector de cantidad y "Agregar al carrito"
+                 queden a la vista sin recorrer un bloque largo en móvil. -->
+            <div v-if="product.description || product.longDescription" class="mb-6">
+              <div ref="descEl" :class="isDescriptionCollapsed ? 'desc-collapsed' : ''">
+                <p
+                  v-if="product.description"
+                  class="text-earth-600 leading-relaxed whitespace-pre-line break-words"
+                >
+                  {{ product.description }}
+                </p>
 
-            <!-- Descripción larga -->
-            <div v-if="product.longDescription" class="bg-earth-50 rounded-2xl p-5 mb-6">
-              <p class="text-sm text-earth-600 leading-relaxed whitespace-pre-line">
-                {{ product.longDescription }}
-              </p>
+                <div v-if="product.longDescription" class="bg-earth-50 rounded-2xl p-5 mt-4">
+                  <p class="text-sm text-earth-600 leading-relaxed whitespace-pre-line break-words">
+                    {{ product.longDescription }}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                v-if="descriptionIsCollapsible"
+                type="button"
+                class="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary-600 hover:text-primary-700 transition-colors"
+                :aria-expanded="descriptionExpanded"
+                @click="toggleDescription"
+              >
+                {{ descriptionExpanded ? 'Ver menos' : 'Leer descripción completa' }}
+                <svg
+                  class="w-4 h-4 transition-transform duration-200"
+                  :class="descriptionExpanded ? 'rotate-180' : ''"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                </svg>
+              </button>
             </div>
 
             <!-- Variantes (Aromas) -->
@@ -955,6 +985,64 @@ const {
 // depender de un watcher (que corre tarde para el head en el servidor).
 const product = computed(() => productData.value || null)
 const selectedVariant = ref(null)
+
+// Descripción colapsable: se corta a 10rem (160px, lo mismo que max-h-40) con
+// un degradado y el resto se despliega con el botón, para no empujar el
+// selector de cantidad ni "Agregar al carrito".
+const DESCRIPTION_COLLAPSED_PX = 160
+const descEl = ref(null)
+const descriptionExpanded = ref(false)
+const descMeasured = ref(false)
+const descOverflows = ref(false)
+
+const descriptionFullText = computed(() =>
+  [product.value?.description, product.value?.longDescription].filter(Boolean).join('\n\n')
+)
+
+// Estimación solo para el render del servidor, donde no hay DOM que medir.
+const descLengthEstimate = computed(() => descriptionFullText.value.length > 350)
+
+// ¿Hay que ofrecer el botón? En cuanto se puede medir manda el DOM real, así
+// no aparece un "Ver más" en descripciones que caben enteras en el resumen.
+const descriptionIsCollapsible = computed(() =>
+  descMeasured.value ? descOverflows.value : descLengthEstimate.value
+)
+const isDescriptionCollapsed = computed(() =>
+  descriptionIsCollapsible.value && !descriptionExpanded.value
+)
+
+// scrollHeight siempre reporta la altura completa del contenido, esté o no
+// aplicado el max-height, así que sirve igual con la descripción abierta.
+function measureDescription() {
+  const el = descEl.value
+  if (!el) return
+  descOverflows.value = el.scrollHeight > DESCRIPTION_COLLAPSED_PX + 4
+  descMeasured.value = true
+}
+
+function toggleDescription() {
+  descriptionExpanded.value = !descriptionExpanded.value
+}
+
+let descObserver = null
+
+onMounted(() => {
+  measureDescription()
+  if (descEl.value && typeof ResizeObserver !== 'undefined') {
+    descObserver = new ResizeObserver(measureDescription)
+    descObserver.observe(descEl.value)
+  }
+})
+
+onBeforeUnmount(() => descObserver?.disconnect())
+
+// Al cambiar de producto (misma ruta, otro slug) se vuelve a medir el bloque.
+watch(descriptionFullText, async () => {
+  descriptionExpanded.value = false
+  await nextTick()
+  measureDescription()
+})
+
 
 // 📊 Facebook Pixel - ViewContent (se dispara cuando carga el producto)
 // y 📈 Google Ads - View Item (una vez por producto visto).
@@ -1921,3 +2009,15 @@ onUnmounted(() => {
   clearTimeout(toastTimer.value)
 })
 </script>
+
+<style scoped>
+/* Resumen de la descripción: 10rem de alto con un degradado que se desvanece
+   hacia abajo. Se usa mask-image en vez de un color de fondo porque la página
+   tiene su propio degradado y así el corte se ve igual sobre cualquier fondo. */
+.desc-collapsed {
+  max-height: 10rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
+}
+</style>
