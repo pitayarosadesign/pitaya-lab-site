@@ -33,7 +33,7 @@
 
       <!-- Contenido + Footer en flex col -->
       <div class="flex flex-col h-[calc(100%-73px)]">
-        <!-- 🚚 Barra de progreso doble hito ($399 recoge / $695 domicilio) -->
+        <!-- 🚚 Barra de progreso hacia el envío gratis (un solo hito) -->
         <div v-if="cart.hasItems" class="px-6 pt-4 pb-2">
           <div class="rounded-xl p-3" :class="freeShippingUnlocked ? 'bg-green-50' : 'bg-primary-50/70'">
             <p class="text-xs font-medium leading-snug" :class="freeShippingUnlocked ? 'text-green-700' : 'text-primary-700'">
