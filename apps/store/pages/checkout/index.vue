@@ -25,7 +25,7 @@
         <!-- ── Bloque 1: Resumen del carrito (editable) ── -->
         <section class="bg-white rounded-2xl border border-earth-100 p-5 sm:p-6 space-y-4">
           <div class="flex items-center justify-between">
-            <h2 class="text-lg font-serif font-bold text-earth-900">Carrito</h2>
+            <h2 class="text-lg font-serif font-bold text-left text-earth-900">Carrito</h2>
             <span class="text-sm text-earth-400">{{ cart.totalItems }} {{ cart.totalItems === 1 ? 'producto' : 'productos' }}</span>
           </div>
 
@@ -107,7 +107,7 @@
 
         <!-- ── Bloque 2: Envío ── -->
         <section class="bg-white rounded-2xl border border-earth-100 p-5 sm:p-6 space-y-4">
-          <h2 class="text-lg font-serif font-bold text-earth-900">Envío</h2>
+          <h2 class="text-lg font-serif font-bold text-left text-earth-900">Envío</h2>
 
           <!-- 📍 Código Postal (recalcula costo y puntos disponibles al cambiar) -->
           <div>
@@ -123,7 +123,7 @@
               @input="form.postalCode = form.postalCode.replace(/\D/g, '').slice(0, 5)"
             />
             <p v-if="resolvedLocation" class="text-xs text-primary-600 mt-1">
-              📍 {{ resolvedLocation.city }}, {{ resolvedLocation.state }}
+              📍 {{ formatCityName(resolvedLocation.city) }}, {{ formatStateName(resolvedLocation.state) }}
             </p>
           </div>
 
@@ -144,12 +144,12 @@
                 <span class="flex items-center justify-between gap-2">
                   <span class="font-semibold text-earth-900 text-sm">{{ m.label }}</span>
                   <span class="text-sm font-bold" :class="m.price > 0 ? 'text-earth-900' : 'text-green-600'">
-                    {{ m.price > 0 ? formatPrice(m.price) : 'Gratis' }}
+                    {{ m.price > 0 ? '$' + formatPrice(m.price) : 'Gratis' }}
                   </span>
                 </span>
                 <span class="block text-xs text-earth-500 mt-0.5">
                   {{ m.typeText }} · Entrega {{ m.deliveryEstimate }}
-                  <template v-if="m.deliveryDate"> ({{ formatDate(m.deliveryDate) }})</template>
+                  <template v-if="estimatedDeliveryDate(m.deliveryEstimate)"> ({{ formatDate(estimatedDeliveryDate(m.deliveryEstimate)) }})</template>
                   <template v-if="quoteLoading && !quote"> · cotizando…</template>
                 </span>
               </span>
@@ -176,7 +176,7 @@
                   <input v-model="selectedBranchId" type="radio" :value="b.id" class="mt-1 text-primary-600 focus:ring-primary-500" />
                   <span class="text-xs text-earth-700">
                     <span class="block font-semibold text-earth-900">{{ b.name }}</span>
-                    <span class="block text-earth-500">{{ b.carrierName }} · {{ b.address || 'Sucursal' }}</span>
+                    <span class="block text-earth-500">{{ formatCarrierName(b.carrierName) }} · {{ formatBranchAddress(b.address || 'Sucursal') }}</span>
                   </span>
                 </label>
               </template>
@@ -215,7 +215,7 @@
 
         <!-- ── Bloque 3: Contacto ── -->
         <section class="bg-white rounded-2xl border border-earth-100 p-5 sm:p-6 space-y-4">
-          <h2 class="text-lg font-serif font-bold text-earth-900">Contacto</h2>
+          <h2 class="text-lg font-serif font-bold text-left text-earth-900">Contacto</h2>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="md:col-span-2">
@@ -313,7 +313,7 @@
 
         <!-- ── Bloque 4: Resumen final y botón directo a Stripe ── -->
         <section class="bg-white rounded-2xl border border-earth-100 p-5 sm:p-6 space-y-4">
-          <h2 class="text-lg font-serif font-bold text-earth-900">Resumen</h2>
+          <h2 class="text-lg font-serif font-bold text-left text-earth-900">Resumen</h2>
 
           <div class="space-y-2 text-sm">
             <div class="flex items-center justify-between">
@@ -374,10 +374,21 @@
             {{ checkoutLoading ? 'Procesando…' : 'Ir a pagar' }}
           </button>
 
-          <p class="text-center text-[11px] text-earth-400 flex items-center justify-center gap-1">
-            <svg class="w-3.5 h-3.5 text-green-600" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
-            Pago 100% seguro con tarjeta
-          </p>
+          <div class="text-center text-[11px] text-earth-400 space-y-1">
+            <p class="flex items-center justify-center gap-1">
+              <svg class="w-3.5 h-3.5 text-green-600" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
+              Pago 100% seguro con tarjeta
+            </p>
+            <p class="flex items-center justify-center gap-1.5">
+              <span class="font-semibold">Visa</span>
+              <span aria-hidden="true" class="text-earth-300">·</span>
+              <span class="font-semibold">Mastercard</span>
+              <span aria-hidden="true" class="text-earth-300">·</span>
+              <span class="font-semibold">Amex</span>
+              <span aria-hidden="true" class="text-earth-300">·</span>
+              <span>Procesado por Stripe</span>
+            </p>
+          </div>
         </section>
       </div>
     </div>
@@ -386,6 +397,7 @@
 
 <script setup>
 import { ensureClientToken } from '~/stores/cart'
+import { addBusinessDays, calculateShipDate } from '~/composables/useDeliveryEstimate'
 
 usePageSeo('/checkout', {
   title: 'Carrito y envío | PITAYA LAB',
@@ -447,7 +459,7 @@ const resolvedLocation = ref(null)
 const pickupCheapest = computed(() => quote.value?.methods?.pickup?.cheapest || null)
 const pickupCarrierName = computed(() => {
   const n = pickupCheapest.value?.carrierName || pickupCheapest.value?.carrier || ''
-  return n ? n.replace(/^\w/, (c) => c.toUpperCase()) : 'la paquetería'
+  return formatCarrierName(n) || 'la paquetería'
 })
 
 // Sucursales de recogida que devuelve el cotizador (hasta 2), y la elegida.
@@ -470,7 +482,6 @@ const shippingMethods = computed(() => [
     price: standardPrice.value,
     available: true,
     deliveryEstimate: quote.value?.methods?.standard?.deliveryEstimate || '1-3 días hábiles',
-    deliveryDate: quote.value?.methods?.standard?.deliveryDate || null,
   },
   {
     key: 'pickup',
@@ -482,7 +493,6 @@ const shippingMethods = computed(() => [
     // se cotiza, se muestra optimista y se confirma al escribir el CP).
     available: quote.value ? quote.value.methods?.pickup?.available !== false : true,
     deliveryEstimate: pickupCheapest.value?.deliveryEstimate || '1-5 días hábiles',
-    deliveryDate: pickupCheapest.value?.deliveryDate || null,
   },
 ])
 
@@ -819,6 +829,108 @@ function formatDate(dateStr) {
   } catch {
     return dateStr
   }
+}
+
+// ── Helpers de formato para envío (solo presentación) ────────────────────
+// Envía devuelve nombres de paquetería en minúsculas y códigos de estado
+// crudos (ej. "dhl", "Culiacan, SI"); aquí se normalizan solo para mostrar.
+const CARRIER_LABELS = {
+  dhl: 'DHL',
+  ups: 'UPS',
+  fedex: 'FedEx',
+  estafeta: 'Estafeta',
+  paquetexpress: 'Paquetexpress',
+  afimex: 'AFIMEX',
+  redpack: 'Redpack',
+}
+
+const MEXICAN_STATES = {
+  agu: 'Aguascalientes', bcn: 'Baja California', bcs: 'Baja California Sur',
+  cam: 'Campeche', chp: 'Chiapas', chh: 'Chihuahua', cmx: 'Ciudad de México',
+  df: 'Ciudad de México', cdmx: 'Ciudad de México',
+  coa: 'Coahuila', col: 'Colima', dur: 'Durango', gua: 'Guanajuato',
+  gro: 'Guerrero', hid: 'Hidalgo', jal: 'Jalisco', mex: 'Estado de México',
+  em: 'Estado de México', mic: 'Michoacán', mor: 'Morelos', nay: 'Nayarit',
+  nle: 'Nuevo León', oax: 'Oaxaca', pue: 'Puebla', que: 'Querétaro',
+  roo: 'Quintana Roo', slp: 'San Luis Potosí', sin: 'Sinaloa', si: 'Sinaloa',
+  son: 'Sonora', tab: 'Tabasco', tam: 'Tamaulipas', tla: 'Tlaxcala',
+  ver: 'Veracruz', yuc: 'Yucatán', zac: 'Zacatecas',
+}
+
+const CITY_ACCENTS = {
+  culiacan: 'Culiacán',
+  leon: 'León',
+  mexico: 'México',
+  merida: 'Mérida',
+  queretaro: 'Querétaro',
+  'san luis potosi': 'San Luis Potosí',
+  'nuevo leon': 'Nuevo León',
+  'ciudad de mexico': 'Ciudad de México',
+  'tuxtla gutierrez': 'Tuxtla Gutiérrez',
+  'ciudad juarez': 'Ciudad Juárez',
+  'nezahualcoyotl': 'Nezahualcóyotl',
+  'cuauhtemoc': 'Cuauhtémoc',
+  'coyoacan': 'Coyoacán',
+}
+
+function formatCarrierName(name) {
+  const raw = String(name || '').trim()
+  if (!raw) return ''
+  const key = raw.toLowerCase()
+  if (CARRIER_LABELS[key]) return CARRIER_LABELS[key]
+  return raw.charAt(0).toUpperCase() + raw.slice(1)
+}
+
+function formatStateName(state) {
+  const raw = String(state || '').trim()
+  if (!raw) return ''
+  const key = raw.toLowerCase()
+  if (MEXICAN_STATES[key]) return MEXICAN_STATES[key]
+  return raw
+}
+
+function formatCityName(city) {
+  const raw = String(city || '').trim()
+  if (!raw) return ''
+  const key = raw.toLowerCase()
+  if (CITY_ACCENTS[key]) return CITY_ACCENTS[key]
+  return raw
+}
+
+function formatBranchAddress(address) {
+  return String(address || '')
+    .split(',')
+    .map((part) => {
+      const t = part.trim()
+      if (!t) return ''
+      const state = formatStateName(t)
+      if (state !== t) return state
+      return formatCityName(t)
+    })
+    .filter(Boolean)
+    .join(', ')
+}
+
+// 📅 Fecha estimada de entrega unificada: ambos métodos comparten la misma
+// base (hoy si es día hábil antes del corte, si no el siguiente hábil) y se
+// suman los días hábiles del rango de Envía (ej. "1-4 días" → +4 hábiles).
+const deliveryBase = calculateShipDate(new Date(), false)
+
+function parseMaxBusinessDays(estimate) {
+  const text = String(estimate || '')
+  const range = text.match(/(\d+)\s*(?:[-–—]|\ba\b|\bal\b)\s*(\d+)/i)
+  if (range) return Math.max(Number(range[1]), Number(range[2]))
+  const single = text.match(/(\d+)/)
+  return single ? Number(single[1]) : null
+}
+
+function estimatedDeliveryDate(estimate) {
+  const days = parseMaxBusinessDays(estimate)
+  if (days == null) return ''
+  const d = addBusinessDays(deliveryBase, days)
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${mm}-${dd}`
 }
 
 onMounted(() => {
