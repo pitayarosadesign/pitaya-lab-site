@@ -395,7 +395,11 @@
             >
               <p class="flex items-center gap-2 font-semibold text-earth-900">
                 <span class="text-lg leading-none">🚚</span>
-                <span>Entrega estimada el <strong class="whitespace-nowrap">{{ productDeliveryDeadlineText }}</strong></span>
+                <span>
+                  Entrega estimada
+                  <template v-if="productDeliveryDeadlineText">el <strong class="whitespace-nowrap">{{ productDeliveryDeadlineText }}</strong></template>
+                  <template v-else><strong class="whitespace-nowrap">próximos días hábiles</strong></template>
+                </span>
               </p>
               <ul class="mt-2 space-y-1 text-[13px] leading-snug">
                 <li v-if="isMadeToOrder">✨ <strong>Elaboración artesanal bajo pedido:</strong> Listo en 24-48 hrs hábiles</li>
@@ -403,16 +407,20 @@
                 <li v-if="deliveryConfig.localPickupEnabled">📍 <strong>Recolección en sucursal o entrega local:</strong> Disponible en 24 hrs{{ isMadeToOrder ? ' tras elaboración' : '' }}</li>
               </ul>
 
-              <!-- Aviso de envío gratis: una línea discreta, solo con carrito.
+              <!-- Aviso de envío gratis: el carrito vive en localStorage (solo
+                   cliente), así que se envuelve en ClientOnly para que el SSR
+                   no renderice nada distinto y no haya hydration mismatch.
                    La barra de progreso completa vive en el carrito (CartSidebar). -->
-              <p
-                v-if="cart.hasItems"
-                class="mt-2 pt-2 border-t border-primary-100 text-[12px] leading-snug"
-                :class="freeShippingUnlocked ? 'text-green-700 font-semibold' : 'text-primary-700'"
-              >
-                <template v-if="freeShippingUnlocked">🎉 ¡Tu carrito ya tiene envío gratis a domicilio!</template>
-                <template v-else>Te faltan <strong>${{ formatPrice(remainingForFreeShipping) }}</strong> para envío gratis a domicilio.</template>
-              </p>
+              <ClientOnly>
+                <p
+                  v-if="cart.hasItems"
+                  class="mt-2 pt-2 border-t border-primary-100 text-[12px] leading-snug"
+                  :class="freeShippingUnlocked ? 'text-green-700 font-semibold' : 'text-primary-700'"
+                >
+                  <template v-if="freeShippingUnlocked">🎉 ¡Tu carrito ya tiene envío gratis a domicilio!</template>
+                  <template v-else>Te faltan <strong>${{ formatPrice(remainingForFreeShipping) }}</strong> para envío gratis a domicilio.</template>
+                </p>
+              </ClientOnly>
             </div>
 
             <!-- 🏷️ Badges de confianza dinámicos -->
@@ -1617,8 +1625,11 @@ const isPurchasable = computed(() => {
 // ¿Es un producto nuevo? (creado hace menos de 30 días)
 const isNewProduct = computed(() => {
   if (!product.value?.created_at) return false
+  // Sin nowTick (antes de montar) devolvemos false: así el SSR y el primer
+  // render del cliente coinciden y no hay hydration mismatch por la hora.
+  if (!nowTick.value) return false
   const created = new Date(product.value.created_at)
-  const now = new Date()
+  const now = nowTick.value
   const daysDiff = (now - created) / (1000 * 60 * 60 * 24)
   return daysDiff <= 30
 })
@@ -1662,12 +1673,20 @@ function formatRating(rating) {
   return Number(rating).toFixed(1)
 }
 
-// Formatear fecha de reseña (es-MX, ej. "15 de marzo de 2025")
+// Formatear fecha de reseña (es-MX, ej. "15 de marzo de 2025"). Timezone
+// fija para que el SSR (UTC) y el navegador (México) produzcan la misma fecha
+// y no haya hydration mismatch en fechas cercanas a medianoche.
+const reviewDateFormat = new Intl.DateTimeFormat('es-MX', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  timeZone: 'America/Mexico_City',
+})
 function formatDate(iso) {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' })
+  return reviewDateFormat.format(d)
 }
 
 // Cantidad seleccionada
