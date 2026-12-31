@@ -51,6 +51,9 @@ export default defineEventHandler(async (event) => {
     if (emailConfig?.fromName) fromName = emailConfig.fromName
     if (emailConfig?.fromEmail) fromEmail = emailConfig.fromEmail
     if (emailConfig?.contactEmail) contactEmail = emailConfig.contactEmail
+    // Remitente propio del newsletter (fallback al transaccional si está vacío).
+    if (emailConfig?.newsletterFromName) fromName = emailConfig.newsletterFromName
+    if (emailConfig?.newsletterFromEmail) fromEmail = emailConfig.newsletterFromEmail
   } catch (e) {
     console.error('Error leyendo email_config:', e)
   }

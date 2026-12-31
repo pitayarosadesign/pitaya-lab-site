@@ -277,6 +277,26 @@
               />
               <p class="text-xs text-gray-400 mt-1.5">Recibe notificaciones de nuevas órdenes</p>
             </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Remitente del newsletter (nombre)</label>
+              <input
+                v-model="email.newsletterFromName"
+                type="text"
+                placeholder="PITAYA LAB"
+                class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm"
+              />
+              <p class="text-xs text-gray-400 mt-1.5">Si se deja vacío, usa el remitente transaccional</p>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Remitente del newsletter (email)</label>
+              <input
+                v-model="email.newsletterFromEmail"
+                type="email"
+                placeholder="hola@pitayalab.com.mx"
+                class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm"
+              />
+              <p class="text-xs text-gray-400 mt-1.5">Debe ser del dominio verificado en Resend</p>
+            </div>
           </div>
 
           <div class="flex items-center justify-end gap-3 pt-2 border-t border-gray-100">
@@ -583,6 +603,8 @@ const email = reactive({
   fromEmail: 'pedidos@pitayalab.com.mx',
   contactEmail: 'contacto@pitayalab.com.mx',
   adminEmail: '',
+  newsletterFromName: '',
+  newsletterFromEmail: 'newsletter@pitayalab.com.mx',
 })
 
 const showroom = reactive({

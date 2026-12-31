@@ -404,5 +404,7 @@ Plantilla «Puntos PITAYA» sembrada en `site_config.newsletter_templates` (idem
 
 El newsletter ahora acepta `ctaLabel` + `ctaUrl` para un **botón estático** (mismo para todos), renderizado al final del cuerpo en `apps/store/server/api/admin/newsletter.post.ts`; la URL se valida contra `^https?://` (bloquea `javascript:`). El modal de Clientes guarda/carga esos campos en las plantillas. Los `intro` siguen siendo texto plano escapado: el botón lo arma el servidor, no el textarea.
 
+Remitente propio: `email_config.newsletterFromName` / `newsletterFromEmail` (Settings › Correos); si están vacíos, el newsletter usa el remitente transaccional (`fromName`/`fromEmail`). El dominio del remitente debe estar verificado en Resend. El envío también acepta `testEmail` (modo prueba: un solo correo, sin registrar campaña).
+
 ### Variables de entorno
 Ninguna nueva. El módulo usa `site_config` y las tablas de Supabase.
