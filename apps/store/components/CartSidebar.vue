@@ -40,7 +40,7 @@
               {{ progressTitle }}
             </p>
 
-            <!-- Barra con dos hitos -->
+            <!-- Barra con un solo hito (domicilio y recoge cerca de ti comparten umbral) -->
             <div class="relative mt-2.5 h-2">
               <div class="absolute inset-0 bg-primary-100 rounded-full overflow-hidden">
                 <div
@@ -48,28 +48,16 @@
                   :style="{ width: homeProgress + '%' }"
                 ></div>
               </div>
-              <!-- Hito de recogida en sucursal -->
-              <div
-                v-if="!noCoverage"
-                class="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 bg-white transition-colors"
-                :class="pointPostFreeUnlocked ? 'border-primary-600' : 'border-primary-200'"
-                :style="{ left: `calc(${pointMilestoneLeft}% - 6px)` }"
-                :title="`$${pointPostFreeMin} Recoge cerca de ti`"
-              ></div>
-              <!-- Hito $695 (domicilio) -->
+              <!-- Hito de envío gratis -->
               <div
                 class="absolute top-1/2 -translate-y-1/2 right-0 w-3 h-3 rounded-full border-2 transition-colors"
                 :class="freeShippingUnlocked ? 'border-primary-600 bg-primary-600' : 'border-primary-200 bg-white'"
-                :title="`$${freeShippingMin} a domicilio`"
+                :title="`$${freeShippingMin} envío gratis`"
               ></div>
             </div>
 
-            <div v-if="!noCoverage" class="flex items-center justify-between mt-1 text-[10px] font-medium text-primary-400">
-              <span>Recoge ${{ pointPostFreeMin }}</span>
-              <span>Domicilio ${{ freeShippingMin }}</span>
-            </div>
-            <div v-else class="flex items-center justify-end mt-1 text-[10px] font-medium text-primary-400">
-              <span>Domicilio ${{ freeShippingMin }}</span>
+            <div class="flex items-center justify-end mt-1 text-[10px] font-medium text-primary-400">
+              <span>Envío gratis desde ${{ freeShippingMin }}</span>
             </div>
           </div>
         </div>
@@ -172,7 +160,7 @@
                   </NuxtLink>
                   <p class="text-sm font-bold text-earth-900">${{ formatPrice(sug.price) }}</p>
                   <span v-if="upsellFreeShip(sug)" class="inline-flex items-center gap-1 mt-0.5 text-[10px] font-bold text-green-700 bg-green-50 border border-green-200 rounded-full px-1.5 py-0.5">
-                    + Envío gratis en punto
+                    + Envío gratis
                   </span>
                 </div>
                 <button
@@ -222,7 +210,7 @@
             <!-- 📍 Mini-validador de C.P. (cobertura de recogida) -->
             <template v-if="showCpInput">
               <label for="cart-cp" class="block text-[11px] text-earth-400 mb-1">
-                📍 Verifica cobertura de recogida (${{ pointPostFreeMin }} envío gratis):
+                📍 Verifica cobertura de recoge cerca de ti:
               </label>
               <div class="flex items-center gap-2">
                 <input
@@ -307,10 +295,7 @@ const paymentProvider = 'stripe'
 const {
   freeShippingMin,
   shippingFee,
-  pointPostFreeMin,
-  pointPostPrice,
   subtotal,
-  pointPostFreeUnlocked,
   freeShippingUnlocked,
 } = useShipping()
 
@@ -368,58 +353,35 @@ watch(cpInput, (v) => {
   }
 })
 
-// ---------- Barra de progreso doble hito ($399 / $695) ----------
-const noCoverage = computed(() => shippingCoverage.value === false)
+// ---------- Barra de progreso hacia el envío gratis ----------
 const homeProgress = computed(() => Math.min(100, (subtotal.value / freeShippingMin.value) * 100))
-const pointMilestoneLeft = computed(() => Math.min(100, (pointPostFreeMin.value / freeShippingMin.value) * 100))
 
 const progressTitle = computed(() => {
   const s = subtotal.value
   const home = freeShippingMin.value
-  const point = pointPostFreeMin.value
-  const cov = shippingCoverage.value
   const fmt = (n) => formatPrice(n)
 
   if (s >= home) return '✅ ¡Envío gratis garantizado!'
-  const homeGap = fmt(home - s)
-
-  if (cov == null) {
-    if (s < point) return `🚚 ¡Te faltan $${fmt(point - s)} para envío GRATIS con recogida en sucursal! (sujeto a cobertura de C.P.)`
-    return `🎉 ¡Desbloqueaste envío GRATIS con recogida en sucursal! (según C.P.) · Agrega $${homeGap} para envío gratis a domicilio.`
-  }
-  if (cov === true) {
-    if (s < point) return `🚚 ¡Te faltan $${fmt(point - s)} para envío GRATIS con recogida en sucursal (C.P. ${shippingPostalCode.value})!`
-    return `🎉 ¡Tienes envío GRATIS con recogida en sucursal! Agrega $${homeGap} más para envío gratis a domicilio.`
-  }
-  return `🚚 ¡Te faltan $${homeGap} para envío GRATIS a domicilio!`
+  return `🚚 ¡Te faltan $${fmt(home - s)} para envío GRATIS!`
 })
 
 // ---------- Línea dinámica de Envío ----------
 const shippingLine = computed(() => {
   const s = subtotal.value
   const home = freeShippingMin.value
-  const point = pointPostFreeMin.value
   const cov = shippingCoverage.value
-  const pp = pointPostPrice.value
   const homeFee = shippingFee.value
   const fmt = (n) => formatPrice(n)
 
   if (s >= home) return { main: 'Gratis', sub: '', green: true }
-  if (cov == null) {
-    if (s < point) return { main: `Desde $${fmt(pp)} · según cobertura de C.P.`, sub: '', green: false }
-    return { main: `Gratis en sucursal (según C.P.) · $${fmt(homeFee)} domicilio`, sub: '', green: false }
-  }
-  if (cov === true) {
-    if (s < point) return { main: `$${fmt(pp)} (Sucursal) · $${fmt(homeFee)} (Domicilio)`, sub: '', green: false }
-    return { main: 'Gratis (Sucursal)', sub: `o $${fmt(homeFee)} a domicilio`, green: true }
-  }
-  return { main: `$${fmt(homeFee)} (Domicilio)`, sub: '', green: false }
+  if (cov === true) return { main: `$${fmt(homeFee)} (domicilio o sucursal)`, sub: '', green: false }
+  return { main: `$${fmt(homeFee)} (domicilio)`, sub: '', green: false }
 })
 
-// ---------- Badge de upsell "envío gratis en sucursal" ----------
-const pointGap = computed(() => Math.max(0, pointPostFreeMin.value - subtotal.value))
+// ---------- Badge de upsell "envío gratis" ----------
+const freeShippingGap = computed(() => Math.max(0, freeShippingMin.value - subtotal.value))
 function upsellFreeShip(p) {
-  return pointGap.value > 0 && shippingCoverage.value !== false && Number(p.price) >= pointGap.value
+  return freeShippingGap.value > 0 && Number(p.price) >= freeShippingGap.value
 }
 
 // Stripe es el único método de pago activo (Mercado Pago fue descontinuado)

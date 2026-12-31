@@ -47,11 +47,11 @@ export const defaultShippingBar = {
 // Reglas de envío (fuente única de verdad). Configurables en el admin vía
 // site_config.shipping. La cinta promocional usa `free_shipping_min` para el
 // token {monto}; el checkout/carrito/ficha usan estos mismos números.
+// Ambos métodos —"Envío a domicilio" y "Recoge cerca de ti"— comparten la misma
+// regla: gratis desde `free_shipping_min` y tarifa plana `shipping_fee` debajo.
 export const defaultShipping = {
-  free_shipping_min: 695, // envío estándar (domicilio) gratis a partir de este monto (MXN)
-  shipping_fee: 99,       // costo del envío estándar cuando no se alcanza el mínimo
-  point_post_free_min: 399, // Recoge cerca de ti (recogida en sucursal) gratis desde este monto; debajo se cobra la tarifa
-  point_post_price: 65,   // costo base de recogida en sucursal cuando no se alcanza el mínimo
+  free_shipping_min: 695, // envío gratis (domicilio y recoge cerca de ti) a partir de este monto (MXN)
+  shipping_fee: 99,       // tarifa plana del envío cuando no se alcanza el mínimo (aplica a ambos métodos)
 }
 
 // Enlaces del menú superior (configurables en el admin vía site_config.nav_links).

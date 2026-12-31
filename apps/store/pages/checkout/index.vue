@@ -155,8 +155,8 @@
               </span>
             </button>
 
-            <p v-if="!pointPostFreeUnlocked" class="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
-              📍 Recoge cerca de ti es gratis desde ${{ formatPrice(pointPostFreeMin) }}; debajo se cobra la tarifa de Envía.
+            <p v-if="!freeShippingUnlocked" class="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
+              📍 Recoge cerca de ti cuesta lo mismo que el envío a domicilio: ${{ formatPrice(standardPrice) }}. Gratis desde ${{ formatPrice(freeShippingMin) }}.
             </p>
 
             <p v-if="pickupUnavailable" class="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
@@ -445,8 +445,8 @@ const discountAmount = computed(() => Number(appliedCoupon.value?.discount) || 0
 
 // Reglas de envío (fuente única: site_config.shipping vía useShipping).
 const {
-  pointPostFreeMin,
-  pointPostFreeUnlocked,
+  freeShippingMin,
+  freeShippingUnlocked,
   standardShippingCost: standardPrice,
 } = useShipping()
 
@@ -487,8 +487,8 @@ const shippingMethods = computed(() => [
     key: 'pickup',
     label: 'Recoge cerca de ti',
     typeText: 'Recoge en sucursal de paquetería',
-    // Gratis desde point_post_free_min; debajo se cobra la tarifa ocurre de Envía.
-    price: pointPostFreeUnlocked.value ? 0 : (selectedBranch.value?.price ?? pickupCheapest.value?.price ?? 0),
+    // Misma regla que el envío estándar: tarifa plana debajo del mínimo y gratis desde ahí.
+    price: standardPrice.value,
     // Disponibilidad según la cotización de Envía.com para el CP (si aún no
     // se cotiza, se muestra optimista y se confirma al escribir el CP).
     available: quote.value ? quote.value.methods?.pickup?.available !== false : true,

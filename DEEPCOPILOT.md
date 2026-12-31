@@ -21,7 +21,7 @@ Notas de arquitectura e integraciones para referencia en futuras sesiones.
 | Meta Pixel + CAPI (§1) | store | Kits (§3) `content_ids` `sku\|\|id`; Cupones (§9)/Pop-up (§10) eventos checkout; Envía (§2) `Purchase` | `content_ids` vs feed `/api/meta/catalog.json`; dedupe `event_id`; env CAPI |
 | Envía Fulfillment (§2) | ambos [proxy] | Kits (§3) SKU; envío (§4) Punto Post + `SHIPPING_ORIGIN_ZIP`; Webhook WA (§12) `fulfillment_status`; checkout (§5) | `envia_variant_id`+`stock`; flag `ENVIA_FULFILLMENT_ENABLED`; contrato webhooks |
 | Kits virtuales (§3) | ambos [proxy] | Envía (§2) `.xlsx`/SKU; Meta Pixel (§1) `content_ids`; checkout (§5) `getKitStockMap` | migraciones `044`/`045`; `kitStock.ts`; SKU del kit en Envía |
-| Reglas de envío (§4) | ambos [proxy] | Envía (§2) tarifa Punto Post; Cupones (§9) `free_shipping`; checkout (§5) leyenda | claves `free_shipping_min`/`shipping_fee`/`point_post_free_min`; `ShippingEditor.vue` |
+| Reglas de envío (§4) | ambos [proxy] | Envía (§2) cobertura Punto Post; Cupones (§9) `free_shipping`; checkout (§5) leyenda | claves `free_shipping_min`/`shipping_fee`; ambos métodos cobran igual; `ShippingEditor.vue` |
 | Carritos abandonados (§5) | store | Correo (§6) y WhatsApp (§11); cron (§13); webhook Stripe (§2) `converted`/`superseded` | `client_token` en `clearCart`; `upsertAbandonedCart`; migración `054` |
 | Correo de recuperación (§6) | ambos [proxy] | Carritos (§5); cron (§13); Resend (§7) `send-email` | `abandonedCartTemplates.ts`; marcadores `[Nombre]`/`[Lista]`/`[TOKEN]`; `contacted` |
 | Correos Resend (§7) | ambos [proxy] | Recuperación (§6); tracking/delivered (§2); checkout; Seguridad (§8) | `{ data, error }`; `RESEND_API_KEY`; nombre exacto `ADMIN_API_TOKEN` |
@@ -165,8 +165,9 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 
 ## 4. Reglas de envío (site_config.shipping)
 
-- Claves: `free_shipping_min` (695, domicilio gratis), `shipping_fee` (99, estándar), `point_post_free_min` (399, Punto Post gratis desde este monto).
-- Punto Post: disponible a cualquier monto (sujeto a cobertura CP), cobra la tarifa cotizada por Envía y es gratis solo desde `point_post_free_min`.
+- Claves vigentes: `free_shipping_min` (695, envío gratis desde este monto) y `shipping_fee` (99, tarifa plana por debajo del mínimo).
+- **Ambos métodos cobran igual**: «Envío a domicilio» y «Recoge cerca de ti» son gratis desde `free_shipping_min` y pagan `shipping_fee` por debajo. La tarifa cotizada por Envía ya NO se usa para cobrar (solo cobertura de CP y ETA); `point_post_free_min` / `point_post_price` quedaron obsoletas y el editor las descarta al guardar.
+- Fuente única: `apps/store/composables/useShipping.ts` (`standardShippingCost` = `pickupShippingCost`). El servidor recalcula el cobro en `checkout/create.post.ts` con las mismas claves (no confía en el cliente).
 - Configurable en **Admin → Editor del Sitio → Globales → Envíos** (`ShippingEditor.vue`). La leyenda del carrito usa `shipping_fee` como "desde $X".
 
 ---

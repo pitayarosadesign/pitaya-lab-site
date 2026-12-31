@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
   )
 
   try {
-    const { items, successUrl, cancelUrl, customerEmail, clientToken, shippingCost, shippingLabel, shippingMethod, shippingCarrier, shippingService, shippingAddress, shippingBranchCode, shippingBranchName, shippingBranchAddress, orderNote, isGift, giftMessage, couponCode } = body
+    const { items, successUrl, cancelUrl, customerEmail, clientToken, shippingLabel, shippingMethod, shippingCarrier, shippingService, shippingAddress, shippingBranchCode, shippingBranchName, shippingBranchAddress, orderNote, isGift, giftMessage, couponCode } = body
 
     if (!items || items.length === 0) {
       throw createError({ statusCode: 400, message: 'El carrito está vacío' })
@@ -146,18 +146,10 @@ export default defineEventHandler(async (event) => {
         .maybeSingle()
       const freeMin = typeof shipCfg?.value?.free_shipping_min === 'number' ? shipCfg.value.free_shipping_min : 695
       const shipFee = typeof shipCfg?.value?.shipping_fee === 'number' ? shipCfg.value.shipping_fee : 99
-      const pointPostFreeMin = typeof shipCfg?.value?.point_post_free_min === 'number' ? shipCfg.value.point_post_free_min : 399
 
-      const isPickup = String(shippingMethod) === 'pickup'
-      if (isPickup) {
-        // Recoge cerca de ti: gratis desde point_post_free_min; debajo se cobra
-        // la tarifa "ocurre" cotizada por Envía que manda el cliente (shippingCost).
-        if (subtotalMxn >= pointPostFreeMin) {
-          finalShippingCost = 0
-        } else {
-          finalShippingCost = Math.max(0, Number(shippingCost) || 0)
-        }
-      } else if (subtotalMxn < freeMin) {
+      // Ambos métodos (domicilio y "Recoge cerca de ti") cobran la misma tarifa
+      // plana por debajo de free_shipping_min y son gratis desde ese monto.
+      if (subtotalMxn < freeMin) {
         finalShippingCost = shipFee
       }
     } catch (e) {
