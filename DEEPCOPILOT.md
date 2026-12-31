@@ -252,9 +252,9 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 ## 10. Pop-up de bienvenida (10% primer pedido)
 
 - Componente `apps/store/components/PromoPopup.vue`, montado en `apps/store/layouts/default.vue` (todo el sitio).
-- Aparece a los 4 s, una vez cada 7 días (localStorage `pitaya-promo-seen`).
-- Código visible (requisito de verificación de Google Promotions): `config.public.welcomeCouponCode` (env `NUXT_PUBLIC_WELCOME_COUPON_CODE`, default `BIENVENIDO10`).
-- Captura de email opcional → `POST /api/promotions/welcome` (`apps/store/server/api/promotions/welcome.post.ts`) → guarda en `newsletter_subscribers` (check-then-insert).
+- Aparece a los 4 s, una vez cada 7 días (localStorage `pitaya-promo-seen`). Estado compartido en `apps/store/composables/usePromoPopup.ts` (abre desde la cinta promocional vía `link = #cupon`).
+- Flujo de 2 pasos con un CTA por paso: (1) pide nombre (opcional) + correo; (2) revela el código y botón Copiar. Código: `config.public.welcomeCouponCode` (env `NUXT_PUBLIC_WELCOME_COUPON_CODE`, default `BIENVENIDO10`).
+- `POST /api/promotions/welcome` (`apps/store/server/api/promotions/welcome.post.ts`): solo nuevos clientes → si el correo ya existe en `customers` responde 409 y NO entrega código; si es nuevo, registra el lead en `customers` (`first_name`/`last_name`, `total_orders = 0`) para que aparezca en el panel admin › Clientes. El descuento real se revalida al pagar con `findValidCoupon` + `new_customer_only` (§9).
 - Auto-aplica en checkout: guarda `pitaya-coupon` en localStorage; `pages/checkout/index.vue` lo lee en `onMounted` (además del `?coupon=`).
 
 ---

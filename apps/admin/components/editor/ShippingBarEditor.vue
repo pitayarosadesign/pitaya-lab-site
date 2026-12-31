@@ -85,16 +85,19 @@
               <input
                 v-model="msg.link"
                 type="text"
-                placeholder="Enlace opcional (ej. /catalog)"
+                placeholder="Enlace (ej. /catalog o #cupon)"
                 class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm font-mono"
               />
               <input
                 v-model="msg.label"
                 type="text"
-                placeholder="Texto del enlace (opcional, ej. Ver catálogo)"
+                placeholder="Texto del enlace (ej. Ver catálogo)"
                 class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm"
               />
             </div>
+            <p class="text-xs text-gray-400">
+              Escribe <code class="text-[11px]">#cupon</code> como enlace para que el texto abra el pop-up de bienvenida (10% OFF) en lugar de navegar.
+            </p>
           </div>
         </div>
       </div>

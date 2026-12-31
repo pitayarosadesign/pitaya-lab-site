@@ -1,67 +1,104 @@
 <template>
   <Teleport to="body">
     <div v-if="visible" class="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4">
-      <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="close"></div>
+      <div class="absolute inset-0 bg-earth-950/40 backdrop-blur-sm" @click="close"></div>
 
-      <div class="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
-        <!-- Cabecera -->
-        <div class="bg-gradient-to-br from-primary-600 to-primary-700 text-white px-6 py-6 text-center relative">
-          <button
-            @click="close"
-            class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white text-xl leading-none"
-            aria-label="Cerrar"
-          >×</button>
-          <p class="text-xs font-semibold uppercase tracking-widest text-white/80">Bienvenida a PITAYA LAB</p>
-          <p class="text-4xl font-serif font-bold mt-1">10% OFF</p>
-          <p class="text-sm text-white/90 mt-1">en tu primer pedido</p>
-        </div>
+      <div class="relative w-full max-w-md bg-[#FAF7F2] rounded-2xl shadow-2xl overflow-hidden ring-1 ring-earth-200/70">
+        <!-- Cierre X discreto y accesible en móvil (área táctil 44px) -->
+        <button
+          @click="close"
+          class="absolute top-3 right-3 z-10 flex h-11 w-11 items-center justify-center rounded-full text-earth-500 transition hover:bg-earth-200/50 hover:text-earth-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-earth-400"
+          aria-label="Cerrar"
+        >
+          <span class="text-2xl leading-none" aria-hidden="true">×</span>
+        </button>
 
-        <div class="px-6 py-5 space-y-4">
-          <!-- Código visible (necesario para la verificación de Google Promotions) -->
-          <div class="rounded-2xl border-2 border-dashed border-primary-300 bg-primary-50 px-4 py-3 text-center">
-            <p class="text-[11px] uppercase tracking-wider text-earth-500">Tu código</p>
-            <div class="flex items-center justify-center gap-2 mt-1">
-              <span class="font-mono text-2xl font-bold tracking-widest text-primary-700">{{ code }}</span>
-              <button
-                @click="copyCode"
-                class="text-xs font-semibold text-primary-600 hover:text-primary-800 underline"
-              >
-                {{ copied ? '✓ Copiado' : 'Copiar' }}
-              </button>
-            </div>
-          </div>
+        <!-- PASO 1 · Capturar correo (aún sin mostrar el código) -->
+        <div v-if="step === 1" class="px-7 pt-11 pb-8">
+          <p class="text-center text-[11px] font-semibold uppercase tracking-[0.25em] text-earth-500">
+            Bienvenida a Pitaya Lab
+          </p>
 
-          <!-- Email opcional -->
-          <form @submit.prevent="subscribe" class="space-y-2">
-            <p class="text-sm text-earth-600">Te enviamos el código a tu correo para que no lo pierdas:</p>
-            <div class="flex gap-2">
-              <input
-                v-model="email"
-                type="email"
-                placeholder="tu@correo.com"
-                class="flex-1 px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm"
-              />
-              <button
-                type="submit"
-                :disabled="subscribing"
-                class="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-xl text-sm font-semibold"
-              >
-                {{ subscribing ? '…' : 'Enviar' }}
-              </button>
-            </div>
-            <p v-if="subscribeMsg" class="text-xs" :class="subscribeError ? 'text-red-600' : 'text-green-700'">
-              {{ subscribeMsg }}
-            </p>
+          <h2 class="mt-5 text-center font-serif text-[2.1rem] leading-[1.15] text-earth-900">
+            10% OFF
+            <span class="mt-1 block text-[1.15rem] font-normal tracking-wide text-earth-600">
+              en tu primera compra
+            </span>
+          </h2>
+
+          <p class="mx-auto mt-4 max-w-[19rem] text-center text-sm leading-relaxed text-earth-600">
+            Ingresa tu correo y te revelamos tu código exclusivo.
+          </p>
+
+          <form @submit.prevent="submitEmail" class="mt-7 space-y-3">
+            <input
+              v-model="name"
+              type="text"
+              autocomplete="given-name"
+              placeholder="Tu nombre"
+              class="w-full rounded-xl border border-earth-200 bg-white px-4 py-3 text-sm text-earth-900 placeholder:text-earth-400 outline-none transition focus:border-primary-900 focus:ring-2 focus:ring-primary-900/15"
+              :disabled="submitting"
+            />
+            <input
+              v-model="email"
+              type="email"
+              inputmode="email"
+              autocomplete="email"
+              placeholder="tu@correo.com"
+              class="w-full rounded-xl border border-earth-200 bg-white px-4 py-3 text-sm text-earth-900 placeholder:text-earth-400 outline-none transition focus:border-primary-900 focus:ring-2 focus:ring-primary-900/15"
+              :disabled="submitting"
+            />
+            <button
+              type="submit"
+              :disabled="submitting"
+              class="w-full rounded-xl bg-primary-900 py-3.5 text-sm font-medium tracking-wide text-white transition hover:bg-primary-800 disabled:opacity-60"
+            >
+              {{ submitting ? 'Un momento…' : 'Obtener mi 10% OFF' }}
+            </button>
           </form>
 
-          <!-- CTA -->
+          <p v-if="message" class="mt-3 text-center text-xs" :class="error ? 'text-red-600' : 'text-earth-600'">
+            {{ message }}
+          </p>
+
           <button
-            @click="applyPromo"
-            class="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3.5 rounded-2xl transition-all"
+            @click="close"
+            class="mx-auto mt-5 block text-xs text-earth-400 transition hover:text-earth-600"
           >
-            Usar mi 10% ahora
+            No, gracias
           </button>
-          <button @click="close" class="w-full text-sm text-earth-400 hover:text-earth-600 py-1">No, gracias</button>
+        </div>
+
+        <!-- PASO 2 · Revelar código tras guardar el correo -->
+        <div v-else class="px-7 pt-11 pb-8">
+          <p class="text-center text-[11px] font-semibold uppercase tracking-[0.25em] text-earth-500">
+            Tu regalo de bienvenida
+          </p>
+
+          <h2 class="mt-5 text-center font-serif text-[1.8rem] leading-tight text-earth-900">
+            ¡Tu código está listo!
+          </h2>
+
+          <div class="mt-6 rounded-2xl border border-dashed border-earth-300 bg-white/70 px-4 py-6 text-center">
+            <p class="text-[11px] uppercase tracking-[0.2em] text-earth-500">Tu código</p>
+            <p class="mt-2 font-mono text-2xl font-semibold tracking-[0.18em] text-primary-900">
+              {{ code }}
+            </p>
+            <button
+              @click="copyCode"
+              class="mt-3 text-xs font-medium text-earth-600 underline underline-offset-4 transition hover:text-primary-900"
+            >
+              {{ copied ? '✓ Copiado' : 'Copiar' }}
+            </button>
+            <p class="mt-3 text-[11px] text-earth-400">Válido en tu primera compra.</p>
+          </div>
+
+          <button
+            @click="close"
+            class="mt-7 w-full rounded-xl bg-primary-900 py-3.5 text-sm font-medium tracking-wide text-white transition hover:bg-primary-800"
+          >
+            Seguir comprando
+          </button>
         </div>
       </div>
     </div>
@@ -70,50 +107,33 @@
 
 <script setup>
 const config = useRuntimeConfig()
+const { visible, shouldShow, markSeen, closePromoPopup } = usePromoPopup()
 const code = computed(() => String(config.public.welcomeCouponCode || 'BIENVENIDO10').trim().toUpperCase())
 
-const SEEN_KEY = 'pitaya-promo-seen'
 const COUPON_KEY = 'pitaya-coupon'
 const SHOW_DELAY_MS = 4000
-const DAYS = 7
 
-const visible = ref(false)
+const step = ref(1)
 const copied = ref(false)
+const name = ref('')
 const email = ref('')
-const subscribing = ref(false)
-const subscribeMsg = ref('')
-const subscribeError = ref(false)
+const submitting = ref(false)
+const message = ref('')
+const error = ref(false)
 
 onMounted(() => {
-  if (shouldShow()) {
-    setTimeout(() => {
-      visible.value = true
-      markSeen()
-    }, SHOW_DELAY_MS)
-  }
+  if (!shouldShow()) return
+  // Auto-apertura: si el pop-up ya se abrió manualmente (p. ej. desde la cinta
+  // promocional) o ya no corresponde mostrarlo, no lo reabrimos.
+  setTimeout(() => {
+    if (visible.value || !shouldShow()) return
+    visible.value = true
+    markSeen()
+  }, SHOW_DELAY_MS)
 })
 
-function shouldShow() {
-  try {
-    const seen = localStorage.getItem(SEEN_KEY)
-    if (!seen) return true
-    const then = Number(seen) || 0
-    return Date.now() - then > DAYS * 24 * 60 * 60 * 1000
-  } catch {
-    return true
-  }
-}
-
-function markSeen() {
-  try {
-    localStorage.setItem(SEEN_KEY, String(Date.now()))
-  } catch {
-    // localStorage no disponible: no pasa nada.
-  }
-}
-
 function close() {
-  visible.value = false
+  closePromoPopup()
 }
 
 function copyCode() {
@@ -125,43 +145,33 @@ function copyCode() {
   }
 }
 
-function hasCartItems() {
-  try {
-    const saved = localStorage.getItem('pitaya-cart')
-    return saved ? (JSON.parse(saved) || []).length > 0 : false
-  } catch {
-    return false
-  }
-}
-
-function applyPromo() {
-  try {
-    localStorage.setItem(COUPON_KEY, code.value)
-  } catch {
-    // sin localStorage: el ?coupon= de la URL igual lo aplica.
-  }
-  navigateTo(hasCartItems() ? `/checkout?coupon=${encodeURIComponent(code.value)}` : '/catalog')
-}
-
-async function subscribe() {
+async function submitEmail() {
   const value = String(email.value || '').trim()
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-    subscribeError.value = true
-    subscribeMsg.value = 'Ingresa un correo válido'
+    error.value = true
+    message.value = 'Ingresa un correo válido'
     return
   }
-  subscribing.value = true
-  subscribeError.value = false
-  subscribeMsg.value = ''
+  submitting.value = true
+  error.value = false
+  message.value = ''
   try {
-    await $fetch('/api/promotions/welcome', { method: 'POST', body: { email: value } })
-    subscribeMsg.value = '¡Listo! Te enviamos el código a tu correo.'
-    email.value = ''
+    await $fetch('/api/promotions/welcome', {
+      method: 'POST',
+      body: { email: value, name: String(name.value || '').trim() },
+    })
+    // Guarda el cupón para que el checkout lo auto-aplique en onMounted.
+    try {
+      localStorage.setItem(COUPON_KEY, code.value)
+    } catch {
+      // sin localStorage: el código igual se muestra en pantalla.
+    }
+    step.value = 2
   } catch (e) {
-    subscribeError.value = true
-    subscribeMsg.value = e?.data?.message || 'No se pudo guardar tu correo'
+    error.value = true
+    message.value = e?.data?.message || 'No se pudo guardar tu correo'
   } finally {
-    subscribing.value = false
+    submitting.value = false
   }
 }
 </script>

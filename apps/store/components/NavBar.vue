@@ -15,8 +15,14 @@
       <p v-if="barMessages.length === 1" class="flex items-center justify-center gap-1.5 px-4">
         <span class="mr-1.5">🚚</span>
         <span class="font-medium">{{ barMessages[0].text }}</span>
+        <button
+          v-if="barMessages[0].link && isPromoLink(barMessages[0].link)"
+          type="button"
+          @click="openPromoPopup()"
+          class="cursor-pointer bg-transparent border-0 p-0 text-inherit font-semibold underline underline-offset-2 hover:opacity-80"
+        >{{ barMessages[0].label || 'Ver más' }}</button>
         <a
-          v-if="barMessages[0].link"
+          v-else-if="barMessages[0].link"
           :href="barMessages[0].link"
           class="font-semibold underline underline-offset-2 hover:opacity-80"
         >{{ barMessages[0].label || 'Ver más' }}</a>
@@ -31,8 +37,14 @@
             class="inline-flex items-center gap-2 mx-6"
           >
             <span>{{ msg.text }}</span>
+            <button
+              v-if="msg.link && isPromoLink(msg.link)"
+              type="button"
+              @click="openPromoPopup()"
+              class="cursor-pointer bg-transparent border-0 p-0 text-inherit font-semibold underline underline-offset-2 hover:opacity-80"
+            >{{ msg.label || 'Ver más' }}</button>
             <a
-              v-if="msg.link"
+              v-else-if="msg.link"
               :href="msg.link"
               class="font-semibold underline underline-offset-2 hover:opacity-80"
             >{{ msg.label || 'Ver más' }}</a>
@@ -216,6 +228,7 @@
 const cart = useCartStore()
 const siteConfig = useSiteConfigStore()
 const route = useRoute()
+const { openPromoPopup } = usePromoPopup()
 const AMAZON_LINK = 'https://www.amazon.com.mx/stores/PitayaLab/page/9A7C33BA-7EBF-41E8-9F0F-FEE7FE78A329?'
 
 // En /checkout la cabecera se reduce: sin cinta promocional ni búsqueda, para
@@ -244,6 +257,19 @@ function onDocClick() {
 function goToCart() {
   mobileMenuOpen.value = false
   navigateTo('/checkout')
+}
+
+// CTA de la cinta promocional (p. ej. "Obtén tu cupón"): si el enlace es un
+// valor centinela (#cupon, #promo, popup…), en lugar de navegar abrimos el
+// pop-up de bienvenida. Cualquier otra URL sigue funcionando como enlace normal.
+function isPromoLink(link) {
+  const v = String(link || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/^#/, '')
+  return ['cupon', 'promo', 'popup', 'promo-popup', 'bienvenida'].includes(v)
 }
 
 // 🚚 Barra de envíos, marca y menú: leídos del store unificado de site_config.
