@@ -200,7 +200,10 @@ export const useCartStore = defineStore('cart', {
       }
 
       saveCart(this.items)
-      this.isOpen = true
+      // 🛒 El carrito ya no abre drawer: la página unificada (/checkout) es el
+      // único punto de acceso al carrito y al pago. El toast "Ver carrito"
+      // navega directo a esa vista, sin interrumpir al cliente que sigue
+      // agregando productos.
 
       // 📊 Facebook Pixel - AddToCart (content_ids = id del catálogo de Meta)
       trackFbEvent('AddToCart', {

@@ -15,7 +15,7 @@
 
     <!-- Footer minimalista del checkout: una sola línea, sin enlaces de salida -->
     <footer v-else class="border-t border-earth-100 bg-earth-50/60">
-      <div class="max-w-6xl mx-auto px-4 py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-5 text-center text-[11px] text-earth-400">
+      <div class="max-w-6xl mx-auto px-4 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-center text-[11px] text-earth-400">
         <p>
           © 2026 Pitaya Lab · Pago seguro ·
           <NuxtLink to="/privacy" class="underline hover:text-primary-600 transition-colors">Privacidad</NuxtLink>

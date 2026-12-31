@@ -212,8 +212,14 @@
             <span class="text-lg font-bold text-earth-900">${{ cart.formattedTotal }}</span>
           </div>
 
-          <!-- 📍 Mini-validador de C.P. (cobertura de recogida) -->
-          <div class="mb-2">
+          <!-- 🚚 Envío: título + C.P. + costos agrupados como una sola unidad -->
+          <div class="mb-3">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-semibold uppercase tracking-wide text-earth-500">Envío</span>
+              <span class="text-xs font-semibold" :class="shippingLine.green ? 'text-green-600' : 'text-earth-500'">{{ shippingLine.main }}</span>
+            </div>
+
+            <!-- 📍 Mini-validador de C.P. (cobertura de recogida) -->
             <template v-if="showCpInput">
               <label for="cart-cp" class="block text-[11px] text-earth-400 mb-1">
                 📍 Verifica cobertura de recogida (${{ pointPostFreeMin }} envío gratis):
@@ -247,15 +253,8 @@
                 <button @click="changeCp" class="text-primary-600 hover:text-primary-700 font-medium ml-2 flex-shrink-0">Cambiar</button>
               </div>
             </template>
-          </div>
 
-          <!-- 🚚 Envío dinámico -->
-          <div class="flex items-start justify-between mb-3">
-            <span class="text-xs text-earth-400 pt-0.5">Envío</span>
-            <span class="text-right">
-              <span class="text-xs font-semibold block" :class="shippingLine.green ? 'text-green-600' : 'text-earth-500'">{{ shippingLine.main }}</span>
-              <span v-if="shippingLine.sub" class="text-[11px] text-earth-400 block">{{ shippingLine.sub }}</span>
-            </span>
+            <p v-if="shippingLine.sub" class="text-[11px] text-earth-400 mt-1">{{ shippingLine.sub }}</p>
           </div>
           <p v-if="deliveryConfig.enabled && deliveryEstimate" class="text-[12px] text-earth-500 mb-3">
             <span class="mr-1">🚚</span>
@@ -276,7 +275,7 @@
             <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
             </svg>
-            {{ checkoutLoading ? 'Procesando...' : 'Ir a pagar' }}
+            {{ checkoutLoading ? 'Procesando...' : 'Ir a Envío' }}
           </button>
 
           <!-- Seguir comprando -->

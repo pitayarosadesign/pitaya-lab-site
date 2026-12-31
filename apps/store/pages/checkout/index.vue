@@ -1,13 +1,13 @@
 <template>
   <div class="min-h-screen bg-earth-50/60">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-28 lg:pb-10">
+    <div class="max-w-2xl mx-auto px-4 sm:px-6 pt-8 pb-16 space-y-6">
       <!-- Encabezado -->
-      <div class="mb-8">
+      <div>
         <NuxtLink to="/catalog" class="text-sm text-earth-500 hover:text-primary-600 transition-colors">
           ← Volver a la tienda
         </NuxtLink>
-        <h1 class="text-3xl md:text-4xl font-serif font-bold text-earth-900 mt-2">Finalizar compra</h1>
-        <p class="text-earth-500 mt-1">Datos de envío y método de entrega</p>
+        <h1 class="text-2xl md:text-3xl font-serif font-bold text-earth-900 mt-2">Tu carrito y envío</h1>
+        <p class="text-earth-500 mt-1">Revisa tus productos, elige el envío y paga de forma segura.</p>
       </div>
 
       <!-- Carrito vacío -->
@@ -16,313 +16,369 @@
         <h2 class="text-xl font-serif font-bold text-earth-900 mb-2">Tu carrito está vacío</h2>
         <p class="text-earth-500 mb-6">Agrega productos antes de continuar con el pago.</p>
         <NuxtLink to="/catalog" class="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-full text-sm font-semibold transition-all">
-          Explorar catálogo
+          Ir al catálogo
         </NuxtLink>
       </div>
 
-      <!-- Checkout -->
-      <div v-else class="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
-        <!-- Columna izquierda: formulario + método de envío -->
-        <div class="lg:col-span-3 space-y-6">
-          <!-- Contacto y dirección -->
-          <div class="bg-white rounded-2xl border border-earth-100 p-6 space-y-4">
-            <h2 class="text-lg font-serif font-bold text-earth-900">1. Datos de envío</h2>
+      <!-- Checkout unificado -->
+      <div v-else class="space-y-6">
+        <!-- ── Bloque 1: Resumen del carrito (editable) ── -->
+        <section class="bg-white rounded-2xl border border-earth-100 p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-serif font-bold text-earth-900">Carrito</h2>
+            <span class="text-sm text-earth-400">{{ cart.totalItems }} {{ cart.totalItems === 1 ? 'producto' : 'productos' }}</span>
+          </div>
 
+          <div class="space-y-3">
+            <div
+              v-for="item in cart.items"
+              :key="`${item.id}-${item.variant?.id || 'default'}`"
+              class="flex gap-3 p-3 rounded-xl bg-earth-50/50"
+            >
+              <!-- Miniatura -->
+              <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden bg-white border border-earth-100 flex-shrink-0 flex items-center justify-center">
+                <img
+                  v-if="item.image"
+                  :src="useOptimizedImage(item.image, { width: 160, quality: 80 })"
+                  :alt="item.name"
+                  class="w-full h-full object-contain p-0.5"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <div v-else class="w-full h-full flex items-center justify-center text-earth-300 text-2xl">📦</div>
+              </div>
+
+              <!-- Info + cantidad -->
+              <div class="flex-1 min-w-0">
+                <h4 class="text-sm font-semibold text-earth-800 truncate">{{ item.name }}</h4>
+                <p v-if="item.variant" class="text-xs text-earth-400">{{ item.variant.name }}</p>
+                <span
+                  v-if="item.backorder"
+                  class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 bg-amber-50 border border-amber-200 rounded-full px-1.5 py-0.5 mt-1"
+                >
+                  🏭 Sobre pedido
+                </span>
+                <p class="text-sm font-medium text-earth-900 mt-1">${{ formatPrice(cart.unitPrice(item)) }}</p>
+
+                <div class="flex items-center gap-2 mt-2">
+                  <button
+                    @click="cart.updateQuantity(item.id, item.quantity - 1, item.variant?.id)"
+                    :disabled="item.quantity <= (item.minOrderQuantity || 1)"
+                    class="w-7 h-7 rounded-full bg-white border border-earth-200 flex items-center justify-center text-earth-500 hover:text-earth-700 hover:border-earth-300 transition-all disabled:opacity-30"
+                  >
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/>
+                    </svg>
+                  </button>
+                  <span class="text-sm font-medium text-earth-800 w-6 text-center">{{ item.quantity }}</span>
+                  <button
+                    @click="cart.updateQuantity(item.id, item.quantity + 1, item.variant?.id)"
+                    :disabled="!canIncrementItem(item)"
+                    class="w-7 h-7 rounded-full bg-white border border-earth-200 flex items-center justify-center text-earth-500 hover:text-earth-700 hover:border-earth-300 transition-all disabled:opacity-30"
+                  >
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Total línea + eliminar -->
+              <div class="text-right flex flex-col items-end justify-between">
+                <button
+                  @click="cart.removeItem(item.id, item.variant?.id)"
+                  :title="'Eliminar ' + item.name"
+                  class="text-earth-300 hover:text-red-500 transition-colors w-8 h-8 flex items-center justify-center rounded-full hover:bg-red-50"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                  </svg>
+                </button>
+                <p class="text-sm font-bold text-earth-900">${{ formatPrice(cart.unitPrice(item) * item.quantity) }}</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-3 border-t border-earth-100">
+            <span class="text-sm font-medium text-earth-500">Subtotal</span>
+            <span class="text-lg font-bold text-earth-900">${{ cart.formattedTotal }}</span>
+          </div>
+        </section>
+
+        <!-- ── Bloque 2: Envío ── -->
+        <section class="bg-white rounded-2xl border border-earth-100 p-5 sm:p-6 space-y-4">
+          <h2 class="text-lg font-serif font-bold text-earth-900">Envío</h2>
+
+          <!-- 📍 Código Postal (recalcula costo y puntos disponibles al cambiar) -->
+          <div>
+            <label class="block text-sm font-medium text-earth-700 mb-1">Código postal *</label>
+            <input
+              id="checkout-cp"
+              v-model="form.postalCode"
+              type="text"
+              inputmode="numeric"
+              maxlength="5"
+              placeholder="00000"
+              class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all"
+              @input="form.postalCode = form.postalCode.replace(/\D/g, '').slice(0, 5)"
+            />
+            <p v-if="resolvedLocation" class="text-xs text-primary-600 mt-1">
+              📍 {{ resolvedLocation.city }}, {{ resolvedLocation.state }}
+            </p>
+          </div>
+
+          <div class="space-y-3">
+            <button
+              v-for="m in visibleMethods"
+              :key="m.key"
+              type="button"
+              @click="selectedMethod = m.key"
+              class="w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all"
+              :class="selectedMethod === m.key ? 'border-primary-500 bg-primary-50/60' : 'border-earth-100 hover:border-primary-200 bg-white'"
+            >
+              <span class="w-5 h-5 mt-0.5 rounded-full border-2 flex items-center justify-center flex-shrink-0"
+                :class="selectedMethod === m.key ? 'border-primary-600' : 'border-earth-300'">
+                <span v-if="selectedMethod === m.key" class="w-2.5 h-2.5 rounded-full bg-primary-600"></span>
+              </span>
+              <span class="flex-1">
+                <span class="flex items-center justify-between gap-2">
+                  <span class="font-semibold text-earth-900 text-sm">{{ m.label }}</span>
+                  <span class="text-sm font-bold" :class="m.price > 0 ? 'text-earth-900' : 'text-green-600'">
+                    {{ m.price > 0 ? formatPrice(m.price) : 'Gratis' }}
+                  </span>
+                </span>
+                <span class="block text-xs text-earth-500 mt-0.5">
+                  {{ m.typeText }} · Entrega {{ m.deliveryEstimate }}
+                  <template v-if="m.deliveryDate"> ({{ formatDate(m.deliveryDate) }})</template>
+                  <template v-if="quoteLoading && !quote"> · cotizando…</template>
+                </span>
+              </span>
+            </button>
+
+            <p v-if="!pointPostFreeUnlocked" class="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
+              📍 Recoge cerca de ti es gratis desde ${{ formatPrice(pointPostFreeMin) }}; debajo se cobra la tarifa de Envía.
+            </p>
+
+            <p v-if="pickupUnavailable" class="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
+              {{ pickupUnavailableMessage }}
+            </p>
+
+            <!-- 📦 Recoge cerca de ti: elegir sucursal de recogida -->
+            <div v-if="selectedMethod === 'pickup' && !pickupUnavailable && pickupCheapest" class="rounded-xl border border-primary-100 bg-primary-50/40 p-4 space-y-3">
+              <template v-if="pickupBranches.length">
+                <p class="text-sm font-semibold text-earth-800">📦 Elige dónde recoger tu pedido</p>
+                <label
+                  v-for="b in pickupBranches"
+                  :key="b.id"
+                  class="flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors"
+                  :class="selectedBranch?.id === b.id ? 'border-primary-300 bg-white' : 'border-earth-200 bg-white/60 hover:border-primary-200'"
+                >
+                  <input v-model="selectedBranchId" type="radio" :value="b.id" class="mt-1 text-primary-600 focus:ring-primary-500" />
+                  <span class="text-xs text-earth-700">
+                    <span class="block font-semibold text-earth-900">{{ b.name }}</span>
+                    <span class="block text-earth-500">{{ b.carrierName }} · {{ b.address || 'Sucursal' }}</span>
+                  </span>
+                </label>
+              </template>
+              <template v-else>
+                <p class="text-sm font-semibold text-earth-800">📦 Recoges en la sucursal más cercana de {{ pickupCarrierName }}</p>
+                <p class="text-xs text-earth-500">
+                  Te avisaremos por correo cuando tu paquete esté listo para recoger, con la dirección de la sucursal.
+                </p>
+              </template>
+            </div>
+          </div>
+
+          <!-- 📦 Dirección: solo si elige envío a domicilio -->
+          <div v-if="selectedMethod === 'standard'" class="pt-4 border-t border-earth-100 space-y-4">
+            <h3 class="text-sm font-semibold text-earth-700">Dirección de entrega</h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-medium text-earth-700 mb-1">Nombre completo *</label>
-                <input v-model="form.name" type="text" placeholder="Nombre y apellido" class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all" />
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-earth-700 mb-1">Teléfono *</label>
+                <label class="block text-sm font-medium text-earth-700 mb-1">Calle y número *</label>
                 <input
-                  v-model="form.phone"
-                  type="tel"
-                  placeholder="10 dígitos"
-                  :class="form.phone && !phoneValid ? 'border-red-300' : 'border-earth-200'"
-                  class="w-full px-4 py-2.5 rounded-xl border focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all"
-                  @input="form.phone = form.phone.replace(/[^\d+]/g, '').slice(0, 13)"
-                />
-                <p v-if="form.phone && !phoneValid" class="text-xs text-red-600 mt-1">Ingresa un teléfono válido (10 dígitos)</p>
-              </div>
-              <div class="md:col-span-2">
-                <label class="block text-sm font-medium text-earth-700 mb-1">Email *</label>
-                <input v-model="form.email" type="email" placeholder="tu@correo.com" :class="form.email && !emailValid ? 'border-red-300' : 'border-earth-200'" class="w-full px-4 py-2.5 rounded-xl border focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all" @blur="scheduleCapture" />
-                <p v-if="form.email && !emailValid" class="text-xs text-red-600 mt-1">Ingresa un correo válido (ej. nombre@correo.com)</p>
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-earth-700 mb-1">Código postal *</label>
-                <input
-                  v-model="form.postalCode"
-                  type="text"
-                  inputmode="numeric"
-                  maxlength="5"
-                  placeholder="00000"
-                  class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all"
-                  @input="form.postalCode = form.postalCode.replace(/\D/g, '').slice(0, 5)"
-                />
-                <p v-if="resolvedLocation" class="text-xs text-primary-600 mt-1">
-                  📍 {{ resolvedLocation.city }}, {{ resolvedLocation.state }}
-                </p>
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-earth-700 mb-1">
-                  Calle y número <span v-if="streetRequired" class="text-red-500">*</span> <span class="text-earth-400 font-normal">(para domicilio)</span>
-                </label>
-                <input
+                  id="checkout-street"
                   v-model="form.street"
                   type="text"
                   placeholder="Calle, número"
-                  :class="streetRequired && !streetValid ? 'border-red-300' : 'border-earth-200'"
+                  :class="!streetValid ? 'border-red-300' : 'border-earth-200'"
                   class="w-full px-4 py-2.5 rounded-xl border focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all"
                 />
-                <p v-if="streetRequired && !streetValid" class="text-xs text-red-600 mt-1">Requerido para envío a domicilio</p>
+                <p v-if="!streetValid" class="text-xs text-red-600 mt-1">Requerido para envío a domicilio</p>
               </div>
               <div class="md:col-span-2">
-                <label class="block text-sm font-medium text-earth-700 mb-1">Colonia / referencias <span class="text-earth-400 font-normal">(para domicilio)</span></label>
+                <label class="block text-sm font-medium text-earth-700 mb-1">Colonia / referencias</label>
                 <input v-model="form.district" type="text" placeholder="Colonia, referencias" class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all" />
               </div>
             </div>
           </div>
+        </section>
 
-          <!-- Método de envío -->
-          <div class="bg-white rounded-2xl border border-earth-100 p-6 space-y-4">
-            <h2 class="text-lg font-serif font-bold text-earth-900">2. Método de envío</h2>
+        <!-- ── Bloque 3: Contacto ── -->
+        <section class="bg-white rounded-2xl border border-earth-100 p-5 sm:p-6 space-y-4">
+          <h2 class="text-lg font-serif font-bold text-earth-900">Contacto</h2>
 
-            <div class="space-y-3">
-              <button
-                v-for="m in visibleMethods"
-                :key="m.key"
-                type="button"
-                @click="selectedMethod = m.key"
-                class="w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all"
-                :class="selectedMethod === m.key ? 'border-primary-500 bg-primary-50/60' : 'border-earth-100 hover:border-primary-200 bg-white'"
-              >
-                <span class="w-5 h-5 mt-0.5 rounded-full border-2 flex items-center justify-center flex-shrink-0"
-                  :class="selectedMethod === m.key ? 'border-primary-600' : 'border-earth-300'">
-                  <span v-if="selectedMethod === m.key" class="w-2.5 h-2.5 rounded-full bg-primary-600"></span>
-                </span>
-                <span class="flex-1">
-                  <span class="flex items-center justify-between gap-2">
-                    <span class="font-semibold text-earth-900 text-sm">{{ m.label }}</span>
-                    <span class="text-sm font-bold" :class="m.price > 0 ? 'text-earth-900' : 'text-green-600'">
-                      {{ m.price > 0 ? formatPrice(m.price) : 'Gratis' }}
-                    </span>
-                  </span>
-                  <span class="block text-xs text-earth-500 mt-0.5">
-                    {{ m.typeText }} · Entrega {{ m.deliveryEstimate }}
-                    <template v-if="m.deliveryDate"> ({{ formatDate(m.deliveryDate) }})</template>
-                    <template v-if="quoteLoading && !quote"> · cotizando…</template>
-                  </span>
-                </span>
-              </button>
-
-              <p v-if="!pointPostFreeUnlocked" class="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
-                📍 Recoge cerca de ti es gratis desde ${{ formatPrice(pointPostFreeMin) }}; debajo se cobra la tarifa de Envía.
-              </p>
-
-              <p v-if="pickupUnavailable" class="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
-                {{ pickupUnavailableMessage }}
-              </p>
-
-              <!-- 📦 Recoge cerca de ti: elegir sucursal de recogida -->
-              <div v-if="selectedMethod === 'pickup' && !pickupUnavailable && pickupCheapest" class="rounded-xl border border-primary-100 bg-primary-50/40 p-4 space-y-3">
-                <template v-if="pickupBranches.length">
-                  <p class="text-sm font-semibold text-earth-800">📦 Elige dónde recoger tu pedido</p>
-                  <label
-                    v-for="b in pickupBranches"
-                    :key="b.id"
-                    class="flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors"
-                    :class="selectedBranch?.id === b.id ? 'border-primary-300 bg-white' : 'border-earth-200 bg-white/60 hover:border-primary-200'"
-                  >
-                    <input v-model="selectedBranchId" type="radio" :value="b.id" class="mt-1 text-primary-600 focus:ring-primary-500" />
-                    <span class="text-xs text-earth-700">
-                      <span class="block font-semibold text-earth-900">{{ b.name }}</span>
-                      <span class="block text-earth-500">{{ b.carrierName }} · {{ b.address || 'Sucursal' }}</span>
-                    </span>
-                  </label>
-                </template>
-                <template v-else>
-                  <p class="text-sm font-semibold text-earth-800">📦 Recoges en la sucursal más cercana de {{ pickupCarrierName }}</p>
-                  <p class="text-xs text-earth-500">
-                    Te avisaremos por correo cuando tu paquete esté listo para recoger, con la dirección de la sucursal.
-                  </p>
-                </template>
-              </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="md:col-span-2">
+              <label class="block text-sm font-medium text-earth-700 mb-1">Nombre completo *</label>
+              <input id="checkout-name" v-model="form.name" type="text" placeholder="Nombre y apellido" class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all" />
+              <p class="text-xs text-earth-400 mt-1">Para saber a quién va dirigido el envío.</p>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-earth-700 mb-1">Teléfono *</label>
+              <input
+                id="checkout-phone"
+                v-model="form.phone"
+                type="tel"
+                placeholder="10 dígitos"
+                :class="form.phone && !phoneValid ? 'border-red-300' : 'border-earth-200'"
+                class="w-full px-4 py-2.5 rounded-xl border focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all"
+                @input="form.phone = form.phone.replace(/[^\d+]/g, '').slice(0, 13)"
+              />
+              <p v-if="form.phone && !phoneValid" class="text-xs text-red-600 mt-1">Ingresa un teléfono válido (10 dígitos)</p>
+              <p v-else class="text-xs text-earth-400 mt-1">Para contactarte en caso de dudas con tu entrega.</p>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-earth-700 mb-1">Correo electrónico *</label>
+              <input id="checkout-email" v-model="form.email" type="email" placeholder="tu@correo.com" :class="form.email && !emailValid ? 'border-red-300' : 'border-earth-200'" class="w-full px-4 py-2.5 rounded-xl border focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all" @blur="scheduleCapture" />
+              <p v-if="form.email && !emailValid" class="text-xs text-red-600 mt-1">Ingresa un correo válido (ej. nombre@correo.com)</p>
+              <p v-else class="text-xs text-earth-400 mt-1">Para recibir notificaciones y seguimiento de tu envío.</p>
             </div>
           </div>
+        </section>
 
-          <!-- 3. Nota y regalo (colapsado por defecto: una sola línea desplegable) -->
-          <div class="bg-white rounded-2xl border border-earth-100">
-            <button
-              type="button"
-              @click="orderExtrasOpen = !orderExtrasOpen"
-              :aria-expanded="orderExtrasOpen"
-              class="w-full flex items-center justify-between gap-3 px-5 py-4 text-left"
-            >
-              <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-earth-700">
-                <span class="text-primary-600 font-bold">{{ orderExtrasOpen ? '−' : '+' }}</span>
-                <span>
-                  Agregar nota o marcar como regalo
-                  <span class="text-earth-400 font-normal">(opcional)</span>
-                </span>
-                <!-- Indicador cuando hay contenido guardado y la sección está colapsada -->
-                <span
-                  v-if="!orderExtrasOpen && hasOrderExtras"
-                  class="inline-flex items-center gap-1 text-xs font-semibold text-primary-600"
-                >
-                  <span class="w-1.5 h-1.5 rounded-full bg-primary-500" aria-hidden="true"></span>
-                  (agregado)
-                </span>
+        <!-- Nota y regalo (colapsado por defecto: una sola línea desplegable) -->
+        <section class="bg-white rounded-2xl border border-earth-100">
+          <button
+            type="button"
+            @click="orderExtrasOpen = !orderExtrasOpen"
+            :aria-expanded="orderExtrasOpen"
+            class="w-full flex items-center justify-between gap-3 px-5 py-4 text-left"
+          >
+            <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-earth-700">
+              <span class="text-primary-600 font-bold">{{ orderExtrasOpen ? '−' : '+' }}</span>
+              <span>
+                Agregar nota o marcar como regalo
+                <span class="text-earth-400 font-normal">(opcional)</span>
               </span>
-              <svg
-                class="w-4 h-4 text-earth-400 flex-shrink-0 transition-transform"
-                :class="orderExtrasOpen ? 'rotate-180' : ''"
-                fill="none" stroke="currentColor" viewBox="0 0 24 24"
+              <span
+                v-if="!orderExtrasOpen && hasOrderExtras"
+                class="inline-flex items-center gap-1 text-xs font-semibold text-primary-600"
               >
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-              </svg>
-            </button>
+                <span class="w-1.5 h-1.5 rounded-full bg-primary-500" aria-hidden="true"></span>
+                (agregado)
+              </span>
+            </span>
+            <svg
+              class="w-4 h-4 text-earth-400 flex-shrink-0 transition-transform"
+              :class="orderExtrasOpen ? 'rotate-180' : ''"
+              fill="none" stroke="currentColor" viewBox="0 0 24 24"
+            >
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </button>
 
-            <div v-if="orderExtrasOpen" class="px-5 pb-5 space-y-4 border-t border-earth-100 pt-4">
-              <div>
-                <label class="block text-sm font-medium text-earth-700 mb-1">Nota para tu pedido <span class="text-earth-400 font-normal">(opcional)</span></label>
+          <div v-if="orderExtrasOpen" class="px-5 pb-5 space-y-4 border-t border-earth-100 pt-4">
+            <div>
+              <label class="block text-sm font-medium text-earth-700 mb-1">Nota para tu pedido <span class="text-earth-400 font-normal">(opcional)</span></label>
+              <textarea
+                :value="cart.orderNote"
+                @input="cart.setOrderNote($event.target.value)"
+                rows="2"
+                maxlength="500"
+                placeholder="Instrucciones de entrega, referencias, etc."
+                class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm resize-none transition-all"
+              ></textarea>
+              <p class="text-[11px] text-earth-400 mt-1 text-right">{{ (cart.orderNote || '').length }}/500</p>
+            </div>
+
+            <div class="border-t border-earth-100 pt-4 space-y-3">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input v-model="form.isGift" type="checkbox" class="w-4 h-4 rounded border-earth-300 text-primary-600 focus:ring-primary-500" />
+                <span class="text-sm font-medium text-earth-800">🎁 Este pedido es un regalo</span>
+              </label>
+              <div v-if="form.isGift">
+                <label class="block text-sm font-medium text-earth-700 mb-1">Dedicatoria <span class="text-earth-400 font-normal">(la incluiremos en el paquete)</span></label>
                 <textarea
-                  :value="cart.orderNote"
-                  @input="cart.setOrderNote($event.target.value)"
+                  v-model="form.giftMessage"
                   rows="2"
-                  maxlength="500"
-                  placeholder="Instrucciones de entrega, referencias, etc."
+                  maxlength="300"
+                  placeholder="Ej. Para Ana, ¡feliz cumpleaños! Con cariño…"
                   class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm resize-none transition-all"
                 ></textarea>
-                <p class="text-[11px] text-earth-400 mt-1 text-right">{{ (cart.orderNote || '').length }}/500</p>
-              </div>
-
-              <div class="border-t border-earth-100 pt-4 space-y-3">
-                <label class="flex items-center gap-2 cursor-pointer">
-                  <input v-model="form.isGift" type="checkbox" class="w-4 h-4 rounded border-earth-300 text-primary-600 focus:ring-primary-500" />
-                  <span class="text-sm font-medium text-earth-800">🎁 Este pedido es un regalo</span>
-                </label>
-                <div v-if="form.isGift">
-                  <label class="block text-sm font-medium text-earth-700 mb-1">Dedicatoria <span class="text-earth-400 font-normal">(la incluiremos en el paquete)</span></label>
-                  <textarea
-                    v-model="form.giftMessage"
-                    rows="2"
-                    maxlength="300"
-                    placeholder="Ej. Para Ana, ¡feliz cumpleaños! Con cariño…"
-                    class="w-full px-4 py-2.5 rounded-xl border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm resize-none transition-all"
-                  ></textarea>
-                  <p class="text-[11px] text-earth-400 mt-1 text-right">{{ (form.giftMessage || '').length }}/300</p>
-                </div>
+                <p class="text-[11px] text-earth-400 mt-1 text-right">{{ (form.giftMessage || '').length }}/300</p>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <!-- Columna derecha: resumen -->
-        <div class="lg:col-span-2">
-          <div class="bg-white rounded-2xl border border-earth-100 p-6 space-y-4 lg:sticky lg:top-6">
-            <h2 class="text-lg font-serif font-bold text-earth-900">Resumen</h2>
+        <!-- ── Bloque 4: Resumen final y botón directo a Stripe ── -->
+        <section class="bg-white rounded-2xl border border-earth-100 p-5 sm:p-6 space-y-4">
+          <h2 class="text-lg font-serif font-bold text-earth-900">Resumen</h2>
 
-            <ul class="space-y-3 max-h-72 overflow-y-auto pr-1">
-              <li v-for="item in cart.items" :key="item.id + (item.variant?.id || '')" class="flex items-center gap-3">
-                <div class="w-14 h-14 rounded-lg overflow-hidden bg-earth-50 flex-shrink-0">
-                  <img v-if="item.image" :src="item.image" :alt="item.name" class="w-full h-full object-cover" loading="lazy" />
-                </div>
-                <div class="flex-1 min-w-0">
-                  <p class="text-sm font-medium text-earth-900 truncate">{{ item.name }}{{ item.variant ? ' · ' + item.variant.name : '' }}</p>
-                  <p class="text-xs text-earth-400">Cant. {{ item.quantity }}</p>
-                </div>
-                <span class="text-sm font-semibold text-earth-900">${{ formatPrice(item.price * item.quantity) }}</span>
-              </li>
-            </ul>
-
-            <div class="border-t border-earth-100 pt-3 space-y-2 text-sm">
-              <div class="flex items-center justify-between">
-                <span class="text-earth-600">Subtotal</span>
-                <span class="font-semibold text-earth-900">${{ cart.formattedTotal }}</span>
-              </div>
-              <div class="flex items-center justify-between">
-                <span class="text-earth-600">Envío</span>
-                <span v-if="shippingPrice > 0" class="font-semibold text-earth-900">${{ formatPrice(shippingPrice) }}</span>
-                <span v-else class="font-semibold text-green-600">Gratis</span>
-              </div>
-              <!-- 🎟️ Cupón: indicador si ya está aplicado, campo si no -->
-              <div v-if="appliedCoupon" class="flex items-center justify-between text-green-700">
-                <span class="flex items-center gap-1.5">
-                  🎟️ {{ appliedCoupon.code }}
-                  <button type="button" @click="removeCoupon" class="text-[11px] text-earth-400 hover:text-red-500 underline">quitar</button>
-                </span>
-                <span class="font-semibold">−${{ formatPrice(discountAmount) }}</span>
-              </div>
-              <div v-else class="flex items-center gap-2">
-                <input
-                  v-model="couponInput"
-                  type="text"
-                  placeholder="Cupón (ej. BIENVENIDA10)"
-                  class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all"
-                  @keyup.enter="applyCoupon(couponInput.trim())"
-                />
-                <button
-                  type="button"
-                  @click="applyCoupon(couponInput.trim())"
-                  :disabled="couponChecking || !couponInput.trim()"
-                  class="px-3 py-2 rounded-lg bg-earth-100 hover:bg-earth-200 disabled:opacity-50 text-sm font-semibold text-earth-700 transition-colors flex-shrink-0"
-                >
-                  {{ couponChecking ? '…' : 'Aplicar' }}
-                </button>
-              </div>
-              <p v-if="couponError" class="text-xs text-red-600">{{ couponError }}</p>
-              <div class="flex items-center justify-between pt-2 border-t border-earth-100 text-base">
-                <span class="font-bold text-earth-800">Total</span>
-                <span class="font-bold text-earth-900">${{ formatPrice(totalToPay) }}</span>
-              </div>
-              <p class="text-[11px] text-earth-400">IVA incluido</p>
+          <div class="space-y-2 text-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-earth-600">Subtotal</span>
+              <span class="font-semibold text-earth-900">${{ cart.formattedTotal }}</span>
             </div>
-
-            <button
-              @click="handlePay"
-              :disabled="!canPay || checkoutLoading"
-              class="hidden lg:flex w-full bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-semibold py-4 rounded-2xl transition-all items-center justify-center gap-2"
-            >
-              <svg v-if="checkoutLoading" class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-              </svg>
-              <span v-else>🔒</span>
-              {{ checkoutLoading ? 'Procesando…' : 'Pagar con Stripe' }}
-            </button>
-            <p class="hidden lg:flex text-center text-[11px] text-earth-400 items-center justify-center gap-1">
-              <svg class="w-3.5 h-3.5 text-green-600" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
-              Pago 100% seguro con tarjeta
-            </p>
-            <p class="hidden lg:block text-center text-[11px] text-earth-400 mt-1">
-              💳 Meses sin intereses con tarjetas participantes. Consulta la disponibilidad al pagar.
-            </p>
+            <div class="flex items-center justify-between">
+              <span class="text-earth-600">Envío</span>
+              <span v-if="shippingPrice > 0" class="font-semibold text-earth-900">${{ formatPrice(shippingPrice) }}</span>
+              <span v-else class="font-semibold text-green-600">Gratis</span>
+            </div>
+            <!-- 🎟️ Cupón: indicador si ya está aplicado, campo si no -->
+            <div v-if="appliedCoupon" class="flex items-center justify-between text-green-700">
+              <span class="flex items-center gap-1.5">
+                🎟️ {{ appliedCoupon.code }}
+                <button type="button" @click="removeCoupon" class="text-[11px] text-earth-400 hover:text-red-500 underline">quitar</button>
+              </span>
+              <span class="font-semibold">−${{ formatPrice(discountAmount) }}</span>
+            </div>
+            <div v-else class="flex items-center gap-2">
+              <input
+                v-model="couponInput"
+                type="text"
+                placeholder="Cupón (ej. BIENVENIDA10)"
+                class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-earth-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none text-sm transition-all"
+                @keyup.enter="applyCoupon(couponInput.trim())"
+              />
+              <button
+                type="button"
+                @click="applyCoupon(couponInput.trim())"
+                :disabled="couponChecking || !couponInput.trim()"
+                class="px-3 py-2 rounded-lg bg-earth-100 hover:bg-earth-200 disabled:opacity-50 text-sm font-semibold text-earth-700 transition-colors flex-shrink-0"
+              >
+                {{ couponChecking ? '…' : 'Aplicar' }}
+              </button>
+            </div>
+            <p v-if="couponError" class="text-xs text-red-600">{{ couponError }}</p>
+            <div class="flex items-center justify-between pt-2 border-t border-earth-100 text-base">
+              <span class="font-bold text-earth-800">Total</span>
+              <span class="font-bold text-earth-900">${{ formatPrice(totalToPay) }}</span>
+            </div>
+            <p class="text-[11px] text-earth-400">IVA incluido</p>
           </div>
-        </div>
-      </div>
-    </div>
 
-    <!-- Footer fijo móvil: total + método + pagar (solo pantallas menores a lg) -->
-    <div class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-earth-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-      <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
-        <div class="min-w-0">
-          <p class="text-[11px] text-earth-400 truncate">{{ selectedQuote?.label || 'Envío Estándar' }}</p>
-          <p class="text-base font-bold text-earth-900 leading-tight">${{ formatPrice(totalToPay) }}</p>
-        </div>
-        <button
-          @click="handlePay"
-          :disabled="!canPay || checkoutLoading"
-          class="flex-shrink-0 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-semibold px-6 py-3 rounded-2xl transition-all flex items-center gap-2"
-        >
-          <svg v-if="checkoutLoading" class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-          </svg>
-          <span v-else>🔒</span>
-          {{ checkoutLoading ? 'Procesando…' : 'Pagar' }}
-        </button>
+          <p v-if="validationMessage" class="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
+            {{ validationMessage }}
+          </p>
+
+          <button
+            @click="onPayClick"
+            :disabled="checkoutLoading"
+            class="w-full bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white font-semibold py-4 rounded-2xl transition-all hover:shadow-lg hover:shadow-primary-200 flex items-center justify-center gap-2 text-base"
+          >
+            <svg v-if="checkoutLoading" class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+            </svg>
+            {{ checkoutLoading ? 'Procesando…' : 'Ir a pagar' }}
+          </button>
+
+          <p class="text-center text-[11px] text-earth-400 flex items-center justify-center gap-1">
+            <svg class="w-3.5 h-3.5 text-green-600" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
+            Pago 100% seguro con tarjeta
+          </p>
+        </section>
       </div>
     </div>
   </div>
@@ -332,8 +388,8 @@
 import { ensureClientToken } from '~/stores/cart'
 
 usePageSeo('/checkout', {
-  title: 'Finalizar compra | PITAYA LAB',
-  description: 'Elige tu método de envío y completa tu compra de forma segura.',
+  title: 'Carrito y envío | PITAYA LAB',
+  description: 'Revisa tu carrito, elige el envío y completa tu compra de forma segura.',
 })
 
 const cart = useCartStore()
@@ -354,8 +410,7 @@ const selectedMethod = ref('standard')
 const selectedBranchId = ref('')
 const checkoutLoading = ref(false)
 
-// 📝 Sección 3 (nota y regalo) colapsada por defecto: mantiene el Resumen
-// con el campo de cupón cerca en móvil.
+// 📝 Sección "nota y regalo" colapsada por defecto.
 const orderExtrasOpen = ref(false)
 
 // True si el cliente ya dejó nota, dedicatoria o marcó el pedido como regalo:
@@ -529,6 +584,55 @@ const canPay = computed(() => {
     && !checkoutLoading.value
 })
 
+// 🧭 Validación amigable: el botón de pago se mantiene activo y, si faltan
+// datos, hace scroll suave al primer campo pendiente con un mensaje claro.
+const validationMessage = ref('')
+
+function scrollToField(id) {
+  const el = document.getElementById(id)
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el.focus({ preventScroll: true })
+  }
+}
+
+function onPayClick() {
+  validationMessage.value = ''
+  if (canPay.value) {
+    handlePay()
+    return
+  }
+  if (form.postalCode.length !== 5) {
+    validationMessage.value = 'Ingresa tu código postal para calcular el envío.'
+    scrollToField('checkout-cp')
+    return
+  }
+  if (streetRequired.value && !streetValid.value) {
+    validationMessage.value = 'Agrega tu calle y número para el envío a domicilio.'
+    scrollToField('checkout-street')
+    return
+  }
+  if (form.name.trim().length <= 1) {
+    validationMessage.value = 'Cuéntanos tu nombre completo para el envío.'
+    scrollToField('checkout-name')
+    return
+  }
+  if (!phoneValid.value) {
+    validationMessage.value = 'Ingresa un teléfono de 10 dígitos para contactarte.'
+    scrollToField('checkout-phone')
+    return
+  }
+  if (!emailValid.value) {
+    validationMessage.value = 'Ingresa un correo válido para enviarte el seguimiento.'
+    scrollToField('checkout-email')
+    return
+  }
+}
+
+watch(() => [form.postalCode, form.street, form.name, form.phone, form.email], () => {
+  validationMessage.value = ''
+})
+
 // Cotizar en cuanto el CP tenga 5 dígitos (solo para el estimado de entrega)
 let quoteTimer = null
 watch(() => form.postalCode, (cp) => {
@@ -695,6 +799,13 @@ async function handlePay() {
   } finally {
     checkoutLoading.value = false
   }
+}
+
+// ¿Se puede subir el + de este ítem sin superar su stock?
+function canIncrementItem(item) {
+  const stock = item.stock != null ? Number(item.stock) : null
+  if (stock == null || stock <= 0) return true
+  return item.quantity < stock
 }
 
 function formatPrice(price) {

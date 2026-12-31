@@ -736,7 +736,7 @@
               <!-- Acciones -->
               <div class="flex flex-col gap-1.5 flex-shrink-0">
                 <button
-                  @click="cart.openCart()"
+                  @click="navigateTo('/checkout')"
                   class="px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold rounded-lg transition-all whitespace-nowrap"
                 >
                   Ver carrito

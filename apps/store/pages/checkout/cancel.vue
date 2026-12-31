@@ -20,20 +20,18 @@
         >
           ← Volver al catálogo
         </NuxtLink>
-        <button
-          @click="cart.openCart()"
+        <NuxtLink
+          to="/checkout"
           class="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-600 text-white px-8 py-3 rounded-full text-sm font-semibold transition-all"
         >
           🛒 Ver carrito
-        </button>
+        </NuxtLink>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-const cart = useCartStore()
-
 useSeoMeta({
   title: 'Pago Cancelado | PITAYA LAB',
   description: 'El pago fue cancelado. Tu carrito sigue guardado para cuando quieras intentarlo de nuevo.',

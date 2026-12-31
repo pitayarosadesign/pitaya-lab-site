@@ -113,9 +113,9 @@
 
           <!-- Carrito -->
           <button
-            @click="cart.openCart()"
+            @click="goToCart()"
             class="relative p-2.5 rounded-xl text-earth-600 hover:text-primary-600 hover:bg-primary-50 transition-all"
-            aria-label="Abrir carrito"
+            aria-label="Ir al carrito"
           >
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z"/>
@@ -132,9 +132,9 @@
         <!-- Acciones móvil (carrito + menú) -->
         <div class="flex items-center gap-1 md:hidden">
           <button
-            @click="cart.openCart()"
+            @click="goToCart()"
             class="relative p-2 rounded-lg text-earth-600 hover:bg-earth-100 transition-colors"
-            aria-label="Abrir carrito"
+            aria-label="Ir al carrito"
           >
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z"/>
@@ -198,7 +198,7 @@
             </NuxtLink>
           </template>
           <button
-            @click="mobileMenuOpen = false; cart.openCart()"
+            @click="goToCart()"
             class="flex items-center justify-between w-full py-3 text-earth-700 hover:text-primary-600 font-medium transition-colors"
           >
             <span>🛒 Carrito</span>
@@ -210,11 +210,6 @@
       </div>
     </Transition>
   </header>
-
-  <ClientOnly>
-    <!-- Cart Sidebar -->
-    <CartSidebar />
-  </ClientOnly>
 </template>
 
 <script setup>
@@ -242,6 +237,13 @@ function isMenuOpen(index) {
 
 function onDocClick() {
   clickMenuIndex.value = null
+}
+
+// 🛒 El carrito ya no abre drawer: el ícono navega a la página unificada
+// (/checkout), que integra carrito, envío, contacto y pago en una sola vista.
+function goToCart() {
+  mobileMenuOpen.value = false
+  navigateTo('/checkout')
 }
 
 // 🚚 Barra de envíos, marca y menú: leídos del store unificado de site_config.
