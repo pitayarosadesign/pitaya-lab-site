@@ -364,7 +364,7 @@
             </div>
 
             <!-- Stock y envío -->
-            <div class="flex flex-wrap items-center gap-4 mb-8 text-sm">
+            <div class="flex flex-wrap items-center gap-4 mb-4 text-sm">
               <!-- En stock -->
               <span v-if="currentStock > 0" class="flex items-center gap-1.5 text-green-600">
                 <span class="w-2 h-2 rounded-full bg-green-500"></span>
@@ -388,28 +388,10 @@
               </span>
             </div>
 
-            <!-- 🚚 Envío gratis / Recoge cerca de ti (umbrales desde el panel) -->
-            <div class="text-sm mb-6 px-4 py-3 rounded-xl border bg-green-50/60 border-green-100 text-green-800 space-y-1.5">
-              <p class="flex items-center gap-2">
-                <span class="text-lg leading-none">🚚</span>
-                <span>Envío <strong>gratis a domicilio</strong> desde <strong>${{ formatPrice(freeShippingMin) }}</strong></span>
-              </p>
-              <p class="flex items-center gap-2">
-                <span class="text-lg leading-none">📍</span>
-                <span><strong>Recoge cerca de ti</strong> gratis desde <strong>${{ formatPrice(pointPostFreeMin) }}</strong></span>
-              </p>
-              <p v-if="cart.hasItems && !freeShippingUnlocked" class="text-[13px] text-green-700">
-                Te faltan <strong>${{ formatPrice(remainingForFreeShipping) }}</strong> para envío gratis a domicilio.
-              </p>
-              <p v-else-if="cart.hasItems && freeShippingUnlocked" class="text-[13px] font-semibold text-green-700">
-                🎉 ¡Tu carrito ya tiene envío gratis a domicilio!
-              </p>
-            </div>
-
             <!-- 🚚 Entrega estimada -->
             <div
               v-if="!loading && product && !isSoldOut"
-              class="text-sm mb-6 px-4 py-3 rounded-xl border bg-primary-50/60 border-primary-100 text-primary-800"
+              class="text-sm mb-4 px-4 py-3 rounded-xl border bg-primary-50/60 border-primary-100 text-primary-800"
             >
               <p class="flex items-center gap-2 font-semibold text-earth-900">
                 <span class="text-lg leading-none">🚚</span>
@@ -420,6 +402,17 @@
                 <li>🚚 <strong>Envío Express</strong> (1-2 días hábiles{{ isMadeToOrder ? ' tras elaboración' : '' }})</li>
                 <li v-if="deliveryConfig.localPickupEnabled">📍 <strong>Recolección en sucursal o entrega local:</strong> Disponible en 24 hrs{{ isMadeToOrder ? ' tras elaboración' : '' }}</li>
               </ul>
+
+              <!-- Aviso de envío gratis: una línea discreta, solo con carrito.
+                   La barra de progreso completa vive en el carrito (CartSidebar). -->
+              <p
+                v-if="cart.hasItems"
+                class="mt-2 pt-2 border-t border-primary-100 text-[12px] leading-snug"
+                :class="freeShippingUnlocked ? 'text-green-700 font-semibold' : 'text-primary-700'"
+              >
+                <template v-if="freeShippingUnlocked">🎉 ¡Tu carrito ya tiene envío gratis a domicilio!</template>
+                <template v-else>Te faltan <strong>${{ formatPrice(remainingForFreeShipping) }}</strong> para envío gratis a domicilio.</template>
+              </p>
             </div>
 
             <!-- 🏷️ Badges de confianza dinámicos -->
@@ -959,7 +952,7 @@ import { badgeLabel, badgeClass } from '~/composables/useBadge'
 const route = useRoute()
 const supabase = useNuxtApp().$supabase
 const cart = useCartStore()
-const { freeShippingMin, pointPostFreeMin, remainingForFreeShipping, freeShippingUnlocked } = useShipping()
+const { remainingForFreeShipping, freeShippingUnlocked } = useShipping()
 
 // Utilidades compartidas de fragancia (notas, experiencia).
 // Auto-importadas desde composables/useFragrance.ts:
