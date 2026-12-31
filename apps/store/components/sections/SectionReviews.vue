@@ -24,21 +24,24 @@
           <article
             v-for="(review, index) in reviews"
             :key="`${copy}-${index}`"
-            class="review-card bg-white rounded-2xl border border-earth-100 shadow-sm overflow-hidden flex flex-col"
+            class="review-card bg-white rounded-2xl border border-earth-100 shadow-sm overflow-hidden flex flex-col whitespace-normal"
           >
             <div class="p-6 flex flex-col flex-1 min-h-0">
-              <div class="flex items-center gap-1 mb-3">
+              <div class="flex items-center gap-1 mb-3 flex-shrink-0">
                 <svg v-for="n in 5" :key="n" class="w-4 h-4" :class="n <= review.rating ? 'text-amber-400' : 'text-earth-200'" fill="currentColor" viewBox="0 0 20 20">
                   <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
                 </svg>
                 <span class="text-xs text-earth-400 ml-1">{{ review.rating }}.0</span>
               </div>
 
-              <p class="text-earth-600 text-sm leading-relaxed mb-4" :title="review.text">
+              <p
+                class="text-earth-600 text-sm leading-relaxed mb-4 whitespace-normal break-words line-clamp-4"
+                :title="review.text"
+              >
                 "{{ truncateReview(review.text) }}"
               </p>
 
-              <div class="mt-auto flex items-center gap-3 pt-4 border-t border-earth-100">
+              <div class="mt-auto flex items-center gap-3 pt-4 border-t border-earth-100 flex-shrink-0">
                 <div class="w-10 h-10 rounded-full overflow-hidden bg-gradient-to-br from-primary-100 to-amber-100 flex items-center justify-center text-primary-700 font-bold text-sm flex-shrink-0">
                   <img
                     v-if="review.image"
