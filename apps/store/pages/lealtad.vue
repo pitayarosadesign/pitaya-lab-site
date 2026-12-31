@@ -12,6 +12,12 @@
           <p class="text-lg text-earth-600 leading-relaxed">
             {{ pageContent.header.description }}
           </p>
+          <p
+            v-if="pageContent.header.validity"
+            class="mt-5 inline-block rounded-full border border-earth-100 bg-white/70 px-4 py-1.5 text-xs font-medium tracking-wide text-earth-500"
+          >
+            {{ pageContent.header.validity }}
+          </p>
         </div>
       </div>
     </section>
@@ -234,6 +240,7 @@ const pageContent = reactive({
     title: 'Tus puntos,',
     highlight: 'tu recompensa',
     description: 'Acumula puntos en cada compra y cámbialos por cupones exclusivos para tus siguientes pedidos.',
+    validity: 'Programa vigente a partir del 01 de enero de 2027.',
   },
   access: {
     emoji: '🔗',

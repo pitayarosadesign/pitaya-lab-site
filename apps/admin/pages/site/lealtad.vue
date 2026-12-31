@@ -42,6 +42,7 @@ const config = reactive({
     title: 'Tus puntos,',
     highlight: 'tu recompensa',
     description: 'Acumula puntos en cada compra y cámbialos por cupones exclusivos para tus siguientes pedidos.',
+    validity: 'Programa vigente a partir del 01 de enero de 2027.',
   },
   access: {
     emoji: '🔗',

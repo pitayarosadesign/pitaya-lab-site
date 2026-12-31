@@ -2,6 +2,25 @@
   <div class="space-y-6">
     <HeaderEditor :model="model" />
 
+    <!-- Vigencia del programa -->
+    <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+      <div class="px-6 py-5 border-b border-gray-100 flex items-center gap-3">
+        <span class="text-2xl">📅</span>
+        <div>
+          <h3 class="text-lg font-bold text-gray-900">Vigencia del programa</h3>
+          <p class="text-sm text-gray-500">Aviso que aparece bajo la descripción del encabezado (déjalo vacío para ocultarlo).</p>
+        </div>
+      </div>
+      <div class="p-6">
+        <input
+          v-model="model.header.validity"
+          type="text"
+          placeholder="Programa vigente a partir del 01 de enero de 2027."
+          class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm"
+        />
+      </div>
+    </div>
+
     <!-- Bloque "Abre tu enlace personal" -->
     <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden">
       <div class="px-6 py-5 border-b border-gray-100 flex items-center gap-3">
