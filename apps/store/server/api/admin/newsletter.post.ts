@@ -20,6 +20,10 @@ export default defineEventHandler(async (event) => {
   const heroImage = String(body?.heroImage || '').trim()
   const productIds = Array.isArray(body?.productIds) ? body.productIds.map(String) : []
   const audience = body?.audience === 'new' ? 'new' : 'all'
+  const ctaLabel = String(body?.ctaLabel || '').trim()
+  const ctaUrl = String(body?.ctaUrl || '').trim()
+  const testEmail = String(body?.testEmail || '').trim()
+  const isTest = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testEmail)
 
   if (!subject) return { error: 'El asunto es obligatorio.', sent: false }
   if (!intro && productIds.length === 0) {
@@ -51,44 +55,50 @@ export default defineEventHandler(async (event) => {
     console.error('Error leyendo email_config:', e)
   }
 
-  // Destinatarios base: todos los clientes con email que no se hayan dado de baja.
-  let { data: customers, error } = await supabaseAdmin
-    .from('customers')
-    .select('id, email')
-    .is('unsubscribed_at', null)
-    .not('email', 'is', null)
+  // Destinatarios: si es una prueba, un solo correo y no se registra campaña.
+  let recipients: { id: string | null; email: string }[] = []
 
-  if (error) {
-    console.error('Error leyendo clientes para newsletter:', error)
-    return { error: error.message, sent: false }
-  }
+  if (isTest) {
+    recipients = [{ id: null, email: testEmail }]
+  } else {
+    // Destinatarios base: todos los clientes con email que no se hayan dado de baja.
+    const { data: customers, error } = await supabaseAdmin
+      .from('customers')
+      .select('id, email')
+      .is('unsubscribed_at', null)
+      .not('email', 'is', null)
 
-  // Deduplica y valida emails (conservando el id del cliente).
-  const seen = new Set<string>()
-  let recipients: { id: string; email: string }[] = []
-  for (const c of (customers || []) as any[]) {
-    const email = String(c?.email || '').trim().toLowerCase()
-    if (!email || seen.has(email)) continue
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue
-    seen.add(email)
-    recipients.push({ id: c.id, email })
-  }
+    if (error) {
+      console.error('Error leyendo clientes para newsletter:', error)
+      return { error: error.message, sent: false }
+    }
 
-  // Filtro "solo no enviados de la última campaña".
-  if (audience === 'new') {
-    const { data: lastCampaign } = await supabaseAdmin
-      .from('newsletter_campaigns')
-      .select('id')
-      .order('created_at', { ascending: false })
-      .limit(1)
-    const lastId = lastCampaign?.[0]?.id
-    if (lastId) {
-      const { data: sentRows } = await supabaseAdmin
-        .from('newsletter_recipients')
-        .select('customer_id')
-        .eq('campaign_id', lastId)
-      const sentIds = new Set((sentRows || []).map(r => r.customer_id))
-      recipients = recipients.filter(r => !sentIds.has(r.id))
+    // Deduplica y valida emails (conservando el id del cliente).
+    const seen = new Set<string>()
+    for (const c of (customers || []) as any[]) {
+      const email = String(c?.email || '').trim().toLowerCase()
+      if (!email || seen.has(email)) continue
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue
+      seen.add(email)
+      recipients.push({ id: c.id, email })
+    }
+
+    // Filtro "solo no enviados de la última campaña".
+    if (audience === 'new') {
+      const { data: lastCampaign } = await supabaseAdmin
+        .from('newsletter_campaigns')
+        .select('id')
+        .order('created_at', { ascending: false })
+        .limit(1)
+      const lastId = lastCampaign?.[0]?.id
+      if (lastId) {
+        const { data: sentRows } = await supabaseAdmin
+          .from('newsletter_recipients')
+          .select('customer_id')
+          .eq('campaign_id', lastId)
+        const sentIds = new Set((sentRows || []).map(r => r.customer_id))
+        recipients = recipients.filter(r => !sentIds.has(r.id))
+      }
     }
   }
 
@@ -170,11 +180,21 @@ export default defineEventHandler(async (event) => {
     productsHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;">${rows.join('')}</table>`
   }
 
+  // Botón CTA estático (mismo para todos los destinatarios). Solo se renderiza
+  // si la URL es http(s), para no permitir esquemas tipo javascript:.
+  const ctaSafeUrl = /^https?:\/\//i.test(ctaUrl) ? ctaUrl : ''
+  const ctaHtml = ctaLabel && ctaSafeUrl
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;"><tr><td align="center">
+        <a href="${ctaSafeUrl}" target="_blank" rel="noopener" style="display:inline-block;background:${BRAND.green.base};color:#ffffff;text-decoration:none;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;padding:13px 32px;border-radius:999px;">${escapeHtml(ctaLabel)}</a>
+      </td></tr></table>`
+    : ''
+
   const newsletterBody = `
     <div style="font-family:Arial,sans-serif;font-size:15px;color:${BRAND.earth.body};line-height:1.7;">
       ${heroHtml}
       ${introHtml}
       ${productsHtml}
+      ${ctaHtml}
     </div>
   `
 
@@ -185,7 +205,7 @@ export default defineEventHandler(async (event) => {
   const BATCH_SIZE = 100
   let sentCount = 0
   const errors: string[] = []
-  const sentEmails: { id: string; email: string }[] = []
+  const sentEmails: { id: string | null; email: string }[] = []
 
   for (let i = 0; i < recipients.length; i += BATCH_SIZE) {
     const chunk = recipients.slice(i, i + BATCH_SIZE)
@@ -234,35 +254,39 @@ export default defineEventHandler(async (event) => {
   }
 
   // Registra la campaña y sus destinatarios (para filtro "no enviados" y Fase 2).
+  // En modo prueba no se registra nada: no debe ensuciar el historial ni el
+  // filtro "no enviados de la última campaña".
   let campaignId: string | null = null
-  try {
-    const { data: campaign, error: campErr } = await supabaseAdmin
-      .from('newsletter_campaigns')
-      .insert({
-        subject,
-        intro: intro || null,
-        hero_image: heroImage || null,
-        product_ids: productIds,
-        status: 'sent',
-        recipient_count: sentCount,
-        sent_at: new Date().toISOString(),
-      })
-      .select('id')
-      .single()
+  if (!isTest) {
+    try {
+      const { data: campaign, error: campErr } = await supabaseAdmin
+        .from('newsletter_campaigns')
+        .insert({
+          subject,
+          intro: intro || null,
+          hero_image: heroImage || null,
+          product_ids: productIds,
+          status: 'sent',
+          recipient_count: sentCount,
+          sent_at: new Date().toISOString(),
+        })
+        .select('id')
+        .single()
 
-    if (campErr) throw campErr
-    campaignId = campaign.id
+      if (campErr) throw campErr
+      campaignId = campaign.id
 
-    const recipientRows = sentEmails.map(r => ({
-      campaign_id: campaignId,
-      customer_id: r.id,
-      email: r.email,
-    }))
-    const { error: recErr } = await supabaseAdmin.from('newsletter_recipients').insert(recipientRows)
-    if (recErr) throw recErr
-  } catch (e: any) {
-    console.error('Error registrando campaña/destinatarios:', e)
-    // El correo ya salió; devolvemos éxito con una advertencia de registro.
+      const recipientRows = sentEmails.map(r => ({
+        campaign_id: campaignId,
+        customer_id: r.id,
+        email: r.email,
+      }))
+      const { error: recErr } = await supabaseAdmin.from('newsletter_recipients').insert(recipientRows)
+      if (recErr) throw recErr
+    } catch (e: any) {
+      console.error('Error registrando campaña/destinatarios:', e)
+      // El correo ya salió; devolvemos éxito con una advertencia de registro.
+    }
   }
 
   return {
@@ -270,6 +294,7 @@ export default defineEventHandler(async (event) => {
     count: sentCount,
     total: recipients.length,
     campaignId,
+    test: isTest,
     errors: errors.length ? errors : undefined,
   }
 })

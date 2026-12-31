@@ -399,5 +399,10 @@ Antes `PIT-XXXX` se calculaba como «lee el último pedido y suma 1» en tres si
 ### Anti-abuso de `new_customer_only` (§9)
 `findValidCoupon(supabaseAdmin, code, subtotal, customerEmail, customerPhone)` ahora además llama a `has_prior_purchase`: bloquea el cupón de bienvenida si ese teléfono ya tiene compras, aunque el correo sea nuevo. El teléfono llega desde `/api/coupons/validate?phone=` y desde `checkout/create.post.ts` (`shippingAddress.phone`); el checkout re-valida el cupón al escribir el teléfono (`pages/checkout/index.vue`).
 
+### Anuncio por newsletter (migración `064`)
+Plantilla «Puntos PITAYA» sembrada en `site_config.newsletter_templates` (idempotente por nombre) para enviarse desde admin › Clientes › Enviar newsletter. Es un anuncio genérico del programa: **sin token ni saldo personalizado** (el botón «Ver mis puntos» solo existe en el correo de confirmación, §15 arriba). El envío usa `audience: 'all'` (todos los clientes salvo los dados de baja del newsletter).
+
+El newsletter ahora acepta `ctaLabel` + `ctaUrl` para un **botón estático** (mismo para todos), renderizado al final del cuerpo en `apps/store/server/api/admin/newsletter.post.ts`; la URL se valida contra `^https?://` (bloquea `javascript:`). El modal de Clientes guarda/carga esos campos en las plantillas. Los `intro` siguen siendo texto plano escapado: el botón lo arma el servidor, no el textarea.
+
 ### Variables de entorno
 Ninguna nueva. El módulo usa `site_config` y las tablas de Supabase.

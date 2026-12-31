@@ -389,6 +389,28 @@
                 ></textarea>
               </div>
 
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-medium text-gray-600 mb-1">Botón (texto)</label>
+                  <input
+                    v-model="newsletterForm.ctaLabel"
+                    type="text"
+                    placeholder="Ej. Ir a la tienda"
+                    class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none"
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-gray-600 mb-1">Botón (enlace)</label>
+                  <input
+                    v-model="newsletterForm.ctaUrl"
+                    type="text"
+                    inputmode="url"
+                    placeholder="https://..."
+                    class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label class="block text-xs font-medium text-gray-600 mb-1">Productos destacados</label>
                 <div v-if="productsLoading" class="text-xs text-gray-400 py-3">Cargando productos…</div>
@@ -425,6 +447,9 @@
                 </div>
                 <img v-if="newsletterForm.heroImage" :src="newsletterForm.heroImage" alt="Portada" class="w-full rounded-lg" />
                 <div v-if="newsletterForm.intro" class="text-sm text-gray-700 whitespace-pre-line">{{ newsletterForm.intro }}</div>
+                <div v-if="newsletterForm.ctaLabel && newsletterForm.ctaUrl" class="flex justify-center pt-1">
+                  <span class="inline-block rounded-full bg-green-700 px-6 py-2 text-sm font-bold text-white">{{ newsletterForm.ctaLabel }}</span>
+                </div>
                 <div v-if="selectedProducts.length" class="grid grid-cols-2 gap-2">
                   <div v-for="p in selectedProducts" :key="p.id" class="rounded-lg border border-gray-200 bg-white overflow-hidden">
                     <img v-if="p.image" :src="p.image" :alt="p.name" class="w-full h-20 object-cover" />
@@ -486,6 +511,23 @@
           <p v-if="newsletterError" class="text-xs text-red-600">{{ newsletterError }}</p>
           <p v-if="newsletterResult" class="text-xs text-green-700">{{ newsletterResult }}</p>
 
+          <div class="flex gap-2 pt-1">
+            <input
+              v-model="testEmail"
+              type="email"
+              placeholder="Correo de prueba (envío individual)"
+              class="flex-1 px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none"
+            />
+            <button
+              type="button"
+              @click="sendNewsletterTest"
+              :disabled="sendingNewsletter || !testEmail.trim()"
+              class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-40"
+            >
+              Enviar prueba
+            </button>
+          </div>
+
           <div class="flex gap-2 pt-2">
             <button
               type="button"
@@ -539,7 +581,8 @@ const createError = ref('')
 
 // ---------- Newsletter ----------
 const showNewsletterModal = ref(false)
-const newsletterForm = reactive({ subject: '', intro: '', heroImage: '', productIds: [], audience: 'all' })
+const newsletterForm = reactive({ subject: '', intro: '', heroImage: '', productIds: [], audience: 'all', ctaLabel: '', ctaUrl: '' })
+const testEmail = ref('')
 const sendingNewsletter = ref(false)
 const newsletterError = ref('')
 const newsletterResult = ref('')
@@ -617,6 +660,8 @@ function loadTemplate() {
   newsletterForm.intro = t.intro || ''
   newsletterForm.heroImage = t.heroImage || ''
   newsletterForm.productIds = Array.isArray(t.productIds) ? [...t.productIds] : []
+  newsletterForm.ctaLabel = t.ctaLabel || ''
+  newsletterForm.ctaUrl = t.ctaUrl || ''
 }
 
 async function persistNewsletterTemplates() {
@@ -637,6 +682,8 @@ async function saveTemplate() {
       intro: newsletterForm.intro,
       heroImage: newsletterForm.heroImage,
       productIds: [...newsletterForm.productIds],
+      ctaLabel: newsletterForm.ctaLabel,
+      ctaUrl: newsletterForm.ctaUrl,
     }
     newsletterTemplates.value.push(t)
     await persistNewsletterTemplates()
@@ -677,10 +724,13 @@ function openNewsletter() {
   newsletterForm.heroImage = ''
   newsletterForm.productIds = []
   newsletterForm.audience = 'all'
+  newsletterForm.ctaLabel = ''
+  newsletterForm.ctaUrl = ''
   newsletterError.value = ''
   newsletterResult.value = ''
   selectedTemplateId.value = ''
   newTemplateName.value = ''
+  testEmail.value = ''
   showNewsletterModal.value = true
   loadAvailableProducts()
   loadNewsletterHistory()
@@ -694,23 +744,42 @@ function closeNewsletter() {
   newsletterResult.value = ''
 }
 
+function newsletterPayload(testEmailValue = '') {
+  return {
+    subject: newsletterForm.subject,
+    intro: newsletterForm.intro,
+    heroImage: newsletterForm.heroImage,
+    productIds: newsletterForm.productIds,
+    audience: newsletterForm.audience,
+    ctaLabel: newsletterForm.ctaLabel,
+    ctaUrl: newsletterForm.ctaUrl,
+    testEmail: testEmailValue,
+  }
+}
+
 async function sendNewsletter() {
+  await doSendNewsletter(newsletterPayload())
+}
+
+async function sendNewsletterTest() {
+  const value = testEmail.value.trim()
+  if (!value) return
+  await doSendNewsletter(newsletterPayload(value))
+}
+
+async function doSendNewsletter(body) {
   sendingNewsletter.value = true
   newsletterError.value = ''
   newsletterResult.value = ''
   try {
     const res = await $fetch('/api/customers/newsletter', {
       method: 'POST',
-      body: {
-        subject: newsletterForm.subject,
-        intro: newsletterForm.intro,
-        heroImage: newsletterForm.heroImage,
-        productIds: newsletterForm.productIds,
-        audience: newsletterForm.audience,
-      },
+      body,
     })
     if (res?.sent) {
-      newsletterResult.value = `✅ Enviado a ${res.count} de ${res.total} clientes.`
+      newsletterResult.value = res.test
+        ? `✅ Prueba enviada a ${body.testEmail}.`
+        : `✅ Enviado a ${res.count} de ${res.total} clientes.`
       if (res.errors?.length) {
         newsletterResult.value += ` (${res.errors.length} fallos)`
       }
