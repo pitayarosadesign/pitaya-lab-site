@@ -105,6 +105,9 @@ export default defineNuxtConfig({
     whatsappAppSecret: process.env.WHATSAPP_APP_SECRET || '',
     // 🔏 Secreto para firmar tokens de reseña verificada (correo de confirmación)
     reviewTokenSecret: process.env.REVIEW_TOKEN_SECRET || '',
+    // ⭐ Lealtad: firma el enlace de puntos. Si no se define, reutiliza el
+    // secreto de reseñas para no exigir una variable nueva.
+    loyaltyTokenSecret: process.env.LOYALTY_TOKEN_SECRET || process.env.REVIEW_TOKEN_SECRET || '',
     // 📊 Meta Conversions API (token de acceso; secreto, solo servidor)
     metaCapiToken: process.env.META_CAPI_ACCESS_TOKEN || process.env.FACEBOOK_PIXEL_ID || '',
   },

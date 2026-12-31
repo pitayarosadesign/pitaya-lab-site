@@ -25,7 +25,8 @@ export async function findValidCoupon(
   supabaseAdmin: any,
   code: string | null | undefined,
   subtotal: number,
-  customerEmail?: string | null
+  customerEmail?: string | null,
+  customerPhone?: string | null
 ): Promise<CouponRecord | null> {
   const normalized = String(code || '').trim().toUpperCase()
   if (!normalized) return null
@@ -82,6 +83,15 @@ export async function findValidCoupon(
           .limit(1)
 
         if (existingCustomer && existingCustomer.length > 0) return null
+
+        // Anti-abuso: también bloqueamos a quien ya compró con OTRO correo
+        // pero el mismo teléfono (o tiene pedidos pagados). `has_prior_purchase`
+        // compara el teléfono normalizado a 10 dígitos (migración 062).
+        const { data: priorPurchase, error: priorError } = await supabaseAdmin.rpc('has_prior_purchase', {
+          p_email: normalizedEmail,
+          p_phone: String(customerPhone || ''),
+        })
+        if (!priorError && priorPurchase === true) return null
       } catch (e: any) {
         // Columna/tabla aún no migrada: no bloqueamos el cupón por este motivo.
         console.warn('No se pudo verificar si el cliente es nuevo:', e?.message)

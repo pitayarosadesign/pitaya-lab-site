@@ -524,7 +524,7 @@ async function applyCoupon(code) {
   couponError.value = ''
   try {
     const res = await $fetch(
-      `/api/coupons/validate?code=${encodeURIComponent(code)}&subtotal=${cart.totalPrice}&shipping=${shippingPrice.value}&email=${encodeURIComponent(form.email || '')}`
+      `/api/coupons/validate?code=${encodeURIComponent(code)}&subtotal=${cart.totalPrice}&shipping=${shippingPrice.value}&email=${encodeURIComponent(form.email || '')}&phone=${encodeURIComponent(form.phone || '')}`
     )
     if (res?.valid) {
       appliedCoupon.value = res
@@ -548,6 +548,17 @@ watch(() => form.email, () => {
   if (!appliedCoupon.value) return
   clearTimeout(emailRevalidateTimer)
   emailRevalidateTimer = setTimeout(() => {
+    if (appliedCoupon.value) applyCoupon(appliedCoupon.value.code)
+  }, 500)
+})
+
+// Re-validar también con el teléfono: los cupones "solo nuevos clientes" se
+// bloquean si ese teléfono ya tiene compras (aunque el correo sea nuevo).
+let phoneRevalidateTimer = null
+watch(() => form.phone, () => {
+  if (!appliedCoupon.value) return
+  clearTimeout(phoneRevalidateTimer)
+  phoneRevalidateTimer = setTimeout(() => {
     if (appliedCoupon.value) applyCoupon(appliedCoupon.value.code)
   }, 500)
 })

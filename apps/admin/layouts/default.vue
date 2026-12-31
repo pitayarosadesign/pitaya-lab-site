@@ -142,6 +142,7 @@ const navGroups = [
       { label: 'Carritos abandonados', to: '/carts' },
       { label: 'Plantillas de correo', to: '/carts/plantillas' },
       { label: 'Cupones', to: '/coupons' },
+      { label: 'Lealtad', to: '/loyalty' },
       { label: 'Showroom', to: '/commerce' },
     ],
   },

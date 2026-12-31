@@ -70,6 +70,7 @@
                 <th class="text-left px-6 py-3 font-medium text-gray-500">Email</th>
                 <th class="text-left px-6 py-3 font-medium text-gray-500">Teléfono</th>
                 <th class="text-center px-6 py-3 font-medium text-gray-500">Órdenes</th>
+                <th class="text-center px-6 py-3 font-medium text-gray-500">Puntos</th>
                 <th class="text-right px-6 py-3 font-medium text-gray-500">Total gastado</th>
                 <th class="text-right px-6 py-3 font-medium text-gray-500">Registro</th>
                 <th class="text-center px-6 py-3 font-medium text-gray-500">Newsletter</th>
@@ -78,7 +79,7 @@
             </thead>
             <tbody class="divide-y divide-gray-100">
               <tr v-if="filteredCustomers.length === 0">
-                <td colspan="8" class="px-6 py-8 text-center text-gray-400 text-sm">No hay clientes en este filtro.</td>
+                <td colspan="9" class="px-6 py-8 text-center text-gray-400 text-sm">No hay clientes en este filtro.</td>
               </tr>
               <tr v-for="customer in filteredCustomers" :key="customer.id" class="hover:bg-gray-50 transition-colors">
                 <td class="px-6 py-4">
@@ -88,6 +89,14 @@
                 <td class="px-6 py-4 text-gray-500">{{ customer.email }}</td>
                 <td class="px-6 py-4 text-gray-500">{{ customer.phone || '—' }}</td>
                 <td class="px-6 py-4 text-center text-gray-900 font-medium">{{ customer.total_orders || 0 }}</td>
+                <td class="px-6 py-4 text-center">
+                  <span
+                    class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                    :class="Number(customer.loyalty_points) > 0 ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'text-gray-400'"
+                  >
+                    {{ Number(customer.loyalty_points) || 0 }} pts
+                  </span>
+                </td>
                 <td class="px-6 py-4 text-right text-gray-900 font-medium">${{ Number(customer.total_spent || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }} MXN</td>
                 <td class="px-6 py-4 text-right text-gray-400 text-xs">
                   {{ new Date(customer.created_at).toLocaleDateString('es-MX') }}

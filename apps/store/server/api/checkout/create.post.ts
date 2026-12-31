@@ -172,7 +172,13 @@ export default defineEventHandler(async (event) => {
     let discountType: string | null = null
     let discountValue = 0
     try {
-      const coupon = await findValidCoupon(supabaseAdmin, couponCode, subtotalMxn, customerEmail)
+      const coupon = await findValidCoupon(
+        supabaseAdmin,
+        couponCode,
+        subtotalMxn,
+        customerEmail,
+        shippingAddress?.phone || null
+      )
       if (coupon) {
         discountCode = coupon.code
         discountType = coupon.discount_type

@@ -5,6 +5,8 @@ import { createHmac } from 'node:crypto'
 import { createSkydropxAddressTemplate } from '../../utils/skydropx'
 import { validatePostalCode } from '../../utils/postalCode'
 import { createEnviaFulfillmentOrder, getEnviaFulfillmentWarehouseId } from '../../utils/enviaFulfillment'
+import { awardPointsForOrder } from '../../utils/loyalty'
+import { signLoyaltyToken } from '../../utils/loyaltyToken'
 
 // Extrae una pista de tamaño ("125ml", "250ml", "450g", …) para emparejar items
 // vendidos sin variante con la variante correcta cuando hay varias por tamaño.
@@ -96,6 +98,13 @@ export default defineEventHandler(async (event) => {
       }).join('')
     }
 
+    // ⭐ Enlace firmado al programa de puntos. Es la credencial del cliente en
+    // /lealtad: así no necesita recordar ni escribir su número de pedido.
+    const loyaltyToken = signLoyaltyToken(order.id, order.customer_email, config.loyaltyTokenSecret)
+    const loyaltyLink = loyaltyToken
+      ? `${SITE_URL}/lealtad?token=${encodeURIComponent(loyaltyToken)}`
+      : ''
+
     try {
       const { error: sendError } = await resend.emails.send({
         from: 'PITAYA LAB <pedidos@pitayalab.com.mx>',
@@ -143,6 +152,12 @@ export default defineEventHandler(async (event) => {
                 <h3 style="color:#9a3412;font-size:14px;margin:0 0 10px;">💬 ¿Cómo te fue con tu compra?</h3>
                 <p style="color:#7c2d12;font-size:13px;margin:0 0 12px;">Tu opinión nos ayuda mucho. Reseña los productos que compraste:</p>
                 ${reviewLinksHtml}
+              </div>` : ''}
+
+              ${loyaltyLink ? `<div style="background:#faf7f2;border:1px solid #e7ded2;border-radius:12px;padding:20px;margin:20px 0;">
+                <h3 style="color:#1a3a2a;font-size:14px;margin:0 0 10px;">⭐ Tus puntos PITAYA</h3>
+                <p style="color:#374151;font-size:13px;margin:0 0 12px;">Cada compra suma puntos que puedes cambiar por cupones exclusivos en tus siguientes pedidos.</p>
+                <a href="${loyaltyLink}" style="display:inline-block;background:#1a3a2a;color:#fff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 20px;border-radius:8px;">Ver mis puntos</a>
               </div>` : ''}
 
               <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:20px;margin:20px 0;">
@@ -948,20 +963,18 @@ export default defineEventHandler(async (event) => {
             }
           }
 
-          // Generar número de orden secuencial (PIT-XXXX)
-          const { data: lastOrder } = await supabaseAdmin
-            .from('orders')
-            .select('order_number')
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .single()
+          // Número de orden atómico (PIT-XXXX) desde una secuencia de Postgres.
+          // Antes se leía el último pedido y se sumaba 1: dos checkouts
+          // simultáneos podían calcular el mismo número y chocar contra el
+          // UNIQUE de order_number.
+          const { data: nextOrderNumber, error: nextNumberError } = await supabaseAdmin
+            .rpc('next_order_number')
 
-          let nextNumber = 1001
-          if (lastOrder?.order_number) {
-            const lastNum = parseInt(lastOrder.order_number.replace('PIT-', ''), 10)
-            if (!isNaN(lastNum)) nextNumber = lastNum + 1
+          if (nextNumberError || !nextOrderNumber) {
+            console.error('Error generando número de orden:', nextNumberError?.message)
+            throw createError({ statusCode: 500, message: 'Error generando número de orden' })
           }
-          const orderNumber = `PIT-${nextNumber}`
+          const orderNumber = String(nextOrderNumber)
 
           // 📍 Validar código postal contra SEPOMEX antes de registrar la orden
           const cpValidation = validateShippingCp(session)
@@ -1085,6 +1098,24 @@ export default defineEventHandler(async (event) => {
           }
         } catch (e: any) {
           console.warn('No se pudo registrar el uso del cupón:', e?.message)
+        }
+
+        // ⭐ Lealtad: otorga puntos por el pedido pagado (idempotente por
+        // order_id, así los reintentos de Stripe no duplican los puntos).
+        try {
+          const loyaltyEmail = session.customer_details?.email || ''
+          if (paidOrderId && loyaltyEmail) {
+            const result = await awardPointsForOrder(supabaseAdmin, {
+              orderId: paidOrderId,
+              email: loyaltyEmail,
+              total: session.amount_total ? session.amount_total / 100 : 0,
+            })
+            if (result.awarded > 0) {
+              console.log(`⭐ Lealtad: +${result.awarded} puntos para ${loyaltyEmail} (saldo ${result.balance})`)
+            }
+          }
+        } catch (e: any) {
+          console.warn('No se pudieron otorgar los puntos de lealtad:', e?.message)
         }
 
         // 🛒 Marcar el carrito de esta sesión como convertido (ya pagó).

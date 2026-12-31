@@ -66,20 +66,16 @@ export default defineEventHandler(async (event) => {
     // Agregar costo de envío si aplica (B2B se cotiza aparte, pero incluimos base de $0 como referencia)
     // Nota: Para pedidos B2B/eventos el envío se cotiza por separado, no se cobra aquí automáticamente.
 
-    // Generar número de orden ANTES de construir la URL
-    const { data: lastOrder } = await supabaseAdmin
-      .from('orders')
-      .select('order_number')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .single()
+    // Número de orden ANTES de construir la URL (secuencia atómica de Postgres,
+    // ver migración 063: evita colisiones con el webhook de Stripe).
+    const { data: nextOrderNumber, error: nextNumberError } = await supabaseAdmin
+      .rpc('next_order_number')
 
-    let nextNumber = 1001
-    if (lastOrder?.order_number) {
-      const lastNum = parseInt(lastOrder.order_number.replace('PIT-', ''), 10)
-      if (!isNaN(lastNum)) nextNumber = lastNum + 1
+    if (nextNumberError || !nextOrderNumber) {
+      console.error('Error generando número de orden B2B:', nextNumberError?.message)
+      throw createError({ statusCode: 500, message: 'Error generando número de orden' })
     }
-    const orderNumber = `PIT-${nextNumber}`
+    const orderNumber = String(nextOrderNumber)
 
     // Configurar la sesión de Stripe Checkout
     const successWithOrder = successUrl || `${event.node.req.headers.origin || 'http://localhost:3002'}/b2b/gracias`

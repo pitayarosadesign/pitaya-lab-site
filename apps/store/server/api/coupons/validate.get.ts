@@ -12,6 +12,7 @@ export default defineEventHandler(async (event) => {
   const subtotal = Number(query.subtotal) || 0
   const shipping = Number(query.shipping) || 0
   const email = String(query.email || '').trim()
+  const phone = String(query.phone || '').trim()
 
   if (!code) {
     return { valid: false, message: 'Ingresa un código de cupón' }
@@ -23,7 +24,7 @@ export default defineEventHandler(async (event) => {
     { auth: { persistSession: false, autoRefreshToken: false } }
   )
 
-  const coupon = await findValidCoupon(supabaseAdmin, code, subtotal, email)
+  const coupon = await findValidCoupon(supabaseAdmin, code, subtotal, email, phone)
 
   if (!coupon) {
     return { valid: false, message: 'Cupón inválido, vencido o no aplica a este pedido' }

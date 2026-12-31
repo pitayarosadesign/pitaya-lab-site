@@ -4,14 +4,14 @@ Notas de arquitectura e integraciones para referencia en futuras sesiones.
 
 ## 0. Índice Rápido y Mapa de Dependencias
 
-> **Límite estricto §0 (4 KB / 4096 bytes):** Nunca agregues detalles largos, tablas de env vars ni rutas completas aquí. Si añades un módulo nuevo, agrega una sola fila compacta y manda el detalle a su propia sección numerada (`§N`). Verifica que el prefijo hasta el final de §0 pese menos de 4096 bytes.
+> **Límite §0 (4096 bytes):** sin detalles largos, tablas de env vars ni rutas completas. Módulo nuevo = una fila compacta + su sección `§N`. Verifica que el prefijo hasta el final de §0 pese menos de 4096 bytes.
 
 **Regla de lectura mínima:** lee solo esta sección 0 primero; identifica el/los módulo(s) de la tarea y consulta únicamente esas secciones.
 
 **Mapa de frentes:**
 - `apps/store` — tienda pública: SSR, carrito, checkout, Meta/CAPI, APIs públicas y `/api/admin/*` protegidas.
 - `apps/admin` — backoffice: UI de gestión + endpoints proxy que reenvían al store con `x-admin-api-token`.
-- **Duplicados en ambos frentes:** `abandonedCartTemplates.ts` y `whatsapp.ts` existen en store y admin; **si editas uno, sincroniza la copia del otro frente** (pares exactos en §14).
+- **Duplicados:** `abandonedCartTemplates.ts` y `whatsapp.ts` en ambos frentes → si editas uno, sincroniza el otro (§14).
 - **Frente en la tabla:** `store` = solo tienda · `admin` = solo backoffice · `ambos [proxy]` = admin reenvía al store.
 
 ### Tabla de Impacto
@@ -26,11 +26,12 @@ Notas de arquitectura e integraciones para referencia en futuras sesiones.
 | Correo de recuperación (§6) | ambos [proxy] | Carritos (§5); cron (§13); Resend (§7) `send-email` | `abandonedCartTemplates.ts`; marcadores `[Nombre]`/`[Lista]`/`[TOKEN]`; `contacted` |
 | Correos Resend (§7) | ambos [proxy] | Recuperación (§6); tracking/delivered (§2); checkout; Seguridad (§8) | `{ data, error }`; `RESEND_API_KEY`; nombre exacto `ADMIN_API_TOKEN` |
 | Seguridad interna (§8) | ambos [proxy] | `/api/admin/*` del store (§6, §7, newsletter); WhatsApp (§11) | `x-admin-api-token` + `timingSafeEqual`; token en Vercel tienda Y admin |
-| Cupones (§9) | ambos [proxy] | Pop-up (§10) `BIENVENIDO10`; cron (§13) `VUELVE10`; checkout (§5); envío (§4) `free_shipping` | `findValidCoupon`; migraciones `052`/`060`; `computeDiscount` |
+| Cupones (§9) | ambos [proxy] | Pop-up (§10) `BIENVENIDO10`; cron (§13) `VUELVE10`; checkout (§5); envío (§4) `free_shipping`; Lealtad (§15) `PTS*` | `findValidCoupon`; migraciones `052`/`060`; `computeDiscount`; `has_prior_purchase` |
 | Pop-up de bienvenida (§10) | store | Cupones (§9); checkout (§5) `pitaya-coupon`; Meta Pixel (§1); newsletter | `welcomeCouponCode`; `pitaya-promo-seen` (4 s/7 días); `POST /api/promotions/welcome` |
 | WhatsApp carrito (§11) | ambos [proxy] | Carritos (§5); cron (§13); Webhook WA (§12) | `normalizeWaPhone`; plantilla `abandoned_cart_recovery`; `WHATSAPP_*` en tienda Y admin |
 | Webhook WhatsApp (§12) | store | Envía (§2) `track_order` → `fulfillment_status`; WhatsApp (§11) utils | `WHATSAPP_VERIFY_TOKEN`/`WHATSAPP_APP_SECRET`; callback `/api/whatsapp/webhook`; campo `messages` |
 | Automatización cron (§13) | store | Carritos (§5); Correo (§6); WhatsApp (§11); Cupones (§9) `VUELVE10` | `CRON_SECRET`; `contacted_stage` (061); cron-job.org 30 min |
+| Lealtad (§15) | ambos | Cupones (§9) `new_customer_only`; webhook Stripe (§2) puntos; clientes; pedidos `order_number` (§2) | migraciones `062`/`063`; `loyalty.ts`+`loyaltyToken.ts`; `/api/loyalty/*`; `loyalty_config` |
 
 ---
 
@@ -240,7 +241,7 @@ Envía registra **un webhook por URL**; por eso hay una ruta por evento:
 - La migración 060 además siembra el cupón `BIENVENIDO10` (10%, `new_customer_only=true`, `max_uses_per_customer=1`, activo). Idempotente (`ON CONFLICT (code) DO NOTHING`).
 
 ### Validación
-- `apps/store/server/utils/coupons.ts` → `findValidCoupon(supabaseAdmin, code, subtotal, customerEmail?)`: valida `is_active`, fechas (`starts_at`/`ends_at`), `usage_limit` (contra `coupon_usages`), `max_uses_per_customer` y `new_customer_only` (contra `customers` con `total_orders > 0`, `.ilike` del email).
+- `apps/store/server/utils/coupons.ts` → `findValidCoupon(supabaseAdmin, code, subtotal, customerEmail?, customerPhone?)`: valida `is_active`, fechas (`starts_at`/`ends_at`), `usage_limit` (contra `coupon_usages`), `max_uses_per_customer` y `new_customer_only` (contra `customers` con `total_orders > 0`, `.ilike` del email, **más** `has_prior_purchase` por teléfono — ver §15).
 - `computeDiscount(coupon, subtotal)` aplica `percentage` / `fixed_amount` / `free_shipping`.
 - Sin email no se puede verificar límite por cliente ni «solo nuevos clientes»; `checkout/create.post.ts` re-valida con el correo real antes de cobrar.
 
@@ -363,3 +364,40 @@ Regla: Si modificas un archivo duplicado (ej. `whatsapp.ts`, `abandonedCartTempl
 Pares exactos:
 - `apps/store/server/utils/whatsapp.ts` ↔ `apps/admin/server/utils/whatsapp.ts`
 - `apps/store/server/utils/abandonedCartTemplates.ts` ↔ `apps/admin/server/utils/abandonedCartTemplates.ts`
+
+---
+
+## 15. Lealtad (puntos por compra + cupones exclusivos)
+
+### Qué resuelve
+Da al cliente recurrente una razón para volver a comprar con **su** correo (puntos → cupones exclusivos) en lugar de crear correos nuevos para reclamar el `BIENVENIDO10` (§10).
+
+### Base de datos (migración `062`)
+- `customers.loyalty_points` — saldo vigente.
+- `loyalty_transactions` — ledger. `points` positivo al ganar y negativo al canjear. Índice único `(order_id)` con `type='earned'` = idempotencia ante reintentos del webhook de Stripe.
+- `loyalty_rewards` — catálogo canjeable (`points_cost`, `discount_type`, `discount_value`, `minimum_order_amount`, `validity_days`, `is_active`). Semilla: Envío gratis (80), $100 (150), 15% (250).
+- Funciones SQL: `adjust_loyalty_points(customer_id, delta)` mueve el saldo de forma atómica y nunca lo deja negativo (devuelve `NULL` si no alcanza); `has_prior_purchase(email, phone)` detecta compras previas por correo **o** teléfono normalizado a 10 dígitos.
+
+### Configuración
+`site_config.loyalty_config` = `{ enabled, mxn_per_point, min_redeem_points }`. Default `mxn_per_point = 10` (1 punto por cada $10 MXN). Editable en admin › Lealtad.
+
+### Otorgar puntos
+`apps/store/server/utils/loyalty.ts` → `awardPointsForOrder()`, llamada desde `apps/store/server/api/checkout/webhook.post.ts` (bloque `⭐ Lealtad`, después de registrar el uso del cupón). Puntos = `floor(total / mxn_per_point)`. Si el `upsertCustomer` falló, crea el cliente para no perder los puntos.
+
+### Consultar y canjear
+- Autenticación: **token firmado** (HMAC base64url, mismo formato que el token de reseñas) en `apps/store/server/utils/loyaltyToken.ts`. Se emite en el correo de confirmación como `${SITE_URL}/lealtad?token=...` (vigencia 180 días; cada compra manda uno nuevo). Secreto: `runtimeConfig.loyaltyTokenSecret`, que cae a `REVIEW_TOKEN_SECRET` si `LOYALTY_TOKEN_SECRET` no está definido.
+- `POST /api/loyalty/account` (`token`) → saldo, recompensas activas y últimos 20 movimientos. **No** acepta un email suelto (evita enumeración) y **no** devuelve `coupon_code`, números de pedido ni dirección.
+- `POST /api/loyalty/redeem` (`token` + `rewardId`) → descuenta puntos y crea un cupón real en `coupons` (`PTS` + 6 chars, `usage_limit=1`, `max_uses_per_customer=1`, vigencia = `validity_days`). Si falla la creación del cupón, devuelve los puntos.
+- Página pública `apps/store/pages/lealtad.vue` (enlace en el footer › «Programa de puntos»). Sin token solo muestra la instrucción de abrir el enlace del correo. El cupón canjeado se guarda en `pitaya-coupon` para auto-aplicarse en el checkout (§10).
+
+### Número de pedido atómico (migración `063`)
+Antes `PIT-XXXX` se calculaba como «lee el último pedido y suma 1» en tres sitios (webhook de Stripe, `b2b/create.post.ts`, `b2b/quote.post.ts`): dos checkouts concurrentes podían chocar contra el `UNIQUE` de `orders.order_number`. Ahora los tres llaman a `rpc('next_order_number')`, que consume una secuencia de Postgres (`order_number_seq`). `nextval()` es atómico. Contrapartida: si un insert falla, el número queda consumido (huecos normales en la numeración). El token de lealtad **no** toca `order_number` ni la creación de órdenes en Envía (`orderIdentifier`).
+
+### Admin
+`apps/admin/pages/loyalty/index.vue` + `/api/loyalty/{config,rewards,rewards/[id],transactions}`. La tabla de clientes (`pages/customers`) muestra la columna «Puntos».
+
+### Anti-abuso de `new_customer_only` (§9)
+`findValidCoupon(supabaseAdmin, code, subtotal, customerEmail, customerPhone)` ahora además llama a `has_prior_purchase`: bloquea el cupón de bienvenida si ese teléfono ya tiene compras, aunque el correo sea nuevo. El teléfono llega desde `/api/coupons/validate?phone=` y desde `checkout/create.post.ts` (`shippingAddress.phone`); el checkout re-valida el cupón al escribir el teléfono (`pages/checkout/index.vue`).
+
+### Variables de entorno
+Ninguna nueva. El módulo usa `site_config` y las tablas de Supabase.

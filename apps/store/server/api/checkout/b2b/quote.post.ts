@@ -34,20 +34,16 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, message: 'La cotización está vacía' })
     }
 
-    // Número de orden (mismo formato PIT-XXXX)
-    const { data: lastOrder } = await supabaseAdmin
-      .from('orders')
-      .select('order_number')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .single()
+    // Número de orden (mismo formato PIT-XXXX) desde una secuencia atómica
+    // de Postgres (ver migración 063).
+    const { data: nextOrderNumber, error: nextNumberError } = await supabaseAdmin
+      .rpc('next_order_number')
 
-    let nextNumber = 1001
-    if (lastOrder?.order_number) {
-      const lastNum = parseInt(String(lastOrder.order_number).replace('PIT-', ''), 10)
-      if (!isNaN(lastNum)) nextNumber = lastNum + 1
+    if (nextNumberError || !nextOrderNumber) {
+      console.error('Error generando número de orden de cotización:', nextNumberError?.message)
+      throw createError({ statusCode: 500, message: 'Error generando número de orden' })
     }
-    const orderNumber = `PIT-${nextNumber}`
+    const orderNumber = String(nextOrderNumber)
 
     // items.price viene en centavos
     const subtotal = (items || []).reduce(

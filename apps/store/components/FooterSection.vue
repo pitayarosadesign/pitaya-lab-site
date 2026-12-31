@@ -43,6 +43,9 @@
             <li v-for="link in navLinks" :key="link.path">
               <NuxtLink :to="link.path" class="text-sm text-earth-400 hover:text-amber-400 transition-colors">{{ link.label }}</NuxtLink>
             </li>
+            <li>
+              <NuxtLink to="/lealtad" class="text-sm text-earth-400 hover:text-amber-400 transition-colors">Programa de puntos</NuxtLink>
+            </li>
           </ul>
           <div class="mt-6 pt-6 border-t border-earth-800">
             <ul class="space-y-2">
