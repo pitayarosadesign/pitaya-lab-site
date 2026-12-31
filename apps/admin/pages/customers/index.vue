@@ -387,6 +387,9 @@
                   placeholder="Escribe el mensaje. Los saltos de línea se respetan."
                   class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none resize-y"
                 ></textarea>
+                <p class="text-xs text-gray-400 mt-1.5">
+                  Formato: <span class="font-mono">**negrita**</span> y <span class="font-mono">*cursiva*</span>. Los emojis se pegan directo ✨
+                </p>
               </div>
 
               <div class="grid grid-cols-2 gap-2">
@@ -446,7 +449,7 @@
                   <span class="font-semibold text-gray-600">Asunto:</span> {{ newsletterForm.subject || '—' }}
                 </div>
                 <img v-if="newsletterForm.heroImage" :src="newsletterForm.heroImage" alt="Portada" class="w-full rounded-lg" />
-                <div v-if="newsletterForm.intro" class="text-sm text-gray-700 whitespace-pre-line">{{ newsletterForm.intro }}</div>
+                <div v-if="newsletterForm.intro" class="text-sm text-gray-700" v-html="introPreviewHtml"></div>
                 <div v-if="newsletterForm.ctaLabel && newsletterForm.ctaUrl" class="flex justify-center pt-1">
                   <span class="inline-block rounded-full bg-green-700 px-6 py-2 text-sm font-bold text-white">{{ newsletterForm.ctaLabel }}</span>
                 </div>
@@ -605,6 +608,23 @@ const selectedProducts = computed(() =>
   newsletterForm.productIds
     .map(id => availableProducts.value.find(p => p.id === id))
     .filter(Boolean)
+)
+
+function escapeIntroHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+const introPreviewHtml = computed(() =>
+  newsletterForm.intro
+    .split(/\r?\n/)
+    .map((line) => {
+      if (!line) return '<div style="height:10px;"></div>'
+      const formatted = escapeIntroHtml(line)
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+      return `<p style="margin:0 0 8px;">${formatted}</p>`
+    })
+    .join('')
 )
 
 const audiencePreviewCount = computed(() => {

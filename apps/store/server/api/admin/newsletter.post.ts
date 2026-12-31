@@ -143,9 +143,16 @@ export default defineEventHandler(async (event) => {
   const formatPrice = (n: any) =>
     `$${Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
+  // Formato ligero en el mensaje: **negrita** y *cursiva*. Se escapa el HTML
+  // primero y luego se convierten los marcadores, para no permitir etiquetas crudas.
+  const formatInline = (line: string) =>
+    escapeHtml(line)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+
   const introHtml = intro
     .split(/\r?\n/)
-    .map(line => (line ? `<p style="margin:0 0 12px;">${escapeHtml(line)}</p>` : '<div style="height:10px;"></div>'))
+    .map(line => (line ? `<p style="margin:0 0 12px;">${formatInline(line)}</p>` : '<div style="height:10px;"></div>'))
     .join('')
 
   const heroHtml = heroImage
