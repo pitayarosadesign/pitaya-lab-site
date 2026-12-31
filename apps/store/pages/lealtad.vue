@@ -4,13 +4,13 @@
     <section class="relative py-20 bg-gradient-to-b from-amber-50 to-white overflow-hidden">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="max-w-3xl mx-auto text-center">
-          <span class="text-amber-600 font-semibold text-sm uppercase tracking-wider">Pitaya Lab · Lealtad</span>
+          <span class="text-amber-600 font-semibold text-sm uppercase tracking-wider">{{ pageContent.header.badge }}</span>
           <h1 class="text-4xl md:text-5xl font-serif font-bold text-earth-900 mt-3 mb-6">
-            Tus puntos,
-            <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-500 to-primary-600">tu recompensa</span>
+            {{ pageContent.header.title }}
+            <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-500 to-primary-600">{{ pageContent.header.highlight }}</span>
           </h1>
           <p class="text-lg text-earth-600 leading-relaxed">
-            Acumula puntos en cada compra y cámbialos por cupones exclusivos para tus siguientes pedidos.
+            {{ pageContent.header.description }}
           </p>
         </div>
       </div>
@@ -21,21 +21,19 @@
 
         <!-- Sin token: el acceso llega por el correo de confirmación -->
         <div v-if="!token" class="bg-white rounded-2xl border border-earth-100 p-6 sm:p-8 text-center">
-          <p class="text-4xl mb-3">🔗</p>
-          <h2 class="text-lg font-serif font-bold text-earth-900">Abre tu enlace personal</h2>
+          <p class="text-4xl mb-3">{{ pageContent.access.emoji }}</p>
+          <h2 class="text-lg font-serif font-bold text-earth-900">{{ pageContent.access.title }}</h2>
           <p class="mx-auto mt-2 max-w-md text-sm text-earth-600">
-            Para ver tus puntos y canjearlos, entra desde el botón
-            <span class="font-medium text-earth-900">«Ver mis puntos»</span>
-            que viene en el correo de confirmación de tu último pedido.
+            {{ pageContent.access.description }}
           </p>
-          <p class="mx-auto mt-3 max-w-md text-xs text-earth-400">
-            Ese enlace es personal y caduca a los 180 días; cada compra te manda uno nuevo.
+          <p v-if="pageContent.access.note" class="mx-auto mt-3 max-w-md text-xs text-earth-400">
+            {{ pageContent.access.note }}
           </p>
           <NuxtLink
-            to="/catalog"
-            class="mt-6 inline-block rounded-xl bg-primary-900 px-6 py-3 text-sm font-medium text-white transition hover:bg-primary-800"
+            :to="pageContent.access.ctaUrl || '/catalog'"
+            class="mt-6 btn-primary px-6 py-3 text-sm font-semibold"
           >
-            Ver fragancias
+            {{ pageContent.access.ctaLabel || 'Ver fragancias' }}
           </NuxtLink>
         </div>
 
@@ -46,7 +44,7 @@
           <p class="mx-auto mt-2 max-w-md text-sm text-earth-600">{{ message }}</p>
           <NuxtLink
             to="/catalog"
-            class="mt-6 inline-block rounded-xl bg-primary-900 px-6 py-3 text-sm font-medium text-white transition hover:bg-primary-800"
+            class="mt-6 btn-primary px-6 py-3 text-sm font-semibold"
           >
             Ver fragancias
           </NuxtLink>
@@ -68,24 +66,24 @@
 
           <!-- No encontrado -->
           <div v-if="!account.found" class="bg-white rounded-2xl border border-earth-100 p-6 sm:p-8 text-center">
-            <p class="text-4xl mb-3">🍇</p>
-            <h3 class="text-lg font-serif font-bold text-earth-900 mb-2">Aún no tienes puntos acumulados</h3>
+            <p class="text-4xl mb-3">{{ pageContent.noPoints.emoji }}</p>
+            <h3 class="text-lg font-serif font-bold text-earth-900 mb-2">{{ pageContent.noPoints.title }}</h3>
             <p class="text-sm text-earth-600">
-              Tus puntos aparecerán aquí en cuanto se acredite tu primer pedido pagado.
+              {{ pageContent.noPoints.description }}
             </p>
             <NuxtLink
-              to="/catalog"
-              class="mt-5 inline-block rounded-xl bg-primary-900 px-6 py-3 text-sm font-medium text-white transition hover:bg-primary-800"
+              :to="pageContent.noPoints.ctaUrl || '/catalog'"
+              class="mt-5 btn-primary px-6 py-3 text-sm font-semibold"
             >
-              Ver fragancias
+              {{ pageContent.noPoints.ctaLabel || 'Ver fragancias' }}
             </NuxtLink>
           </div>
 
           <template v-else>
             <!-- Recompensas -->
             <div class="bg-white rounded-2xl border border-earth-100 p-6 sm:p-8">
-              <h2 class="text-lg font-serif font-bold text-earth-900">Cupones exclusivos</h2>
-              <p class="mt-1 text-sm text-earth-600">Canjea tus puntos por estos descuentos.</p>
+              <h2 class="text-lg font-serif font-bold text-earth-900">{{ pageContent.rewards.title }}</h2>
+              <p class="mt-1 text-sm text-earth-600">{{ pageContent.rewards.description }}</p>
 
               <div v-if="(account.rewards || []).length" class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div
@@ -115,10 +113,10 @@
                     v-if="redeemingRewardId !== reward.id"
                     @click="startRedeem(reward)"
                     :disabled="!canAfford(reward)"
-                    class="mt-4 w-full rounded-xl border px-4 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50"
+                    class="mt-4 w-full px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
                     :class="canAfford(reward)
-                      ? 'border-primary-900 bg-primary-900 text-white hover:bg-primary-800'
-                      : 'border-earth-200 bg-white text-earth-400'"
+                      ? 'btn-primary'
+                      : 'rounded-xl border border-earth-200 bg-white text-earth-400'"
                   >
                     {{ canAfford(reward) ? 'Canjear' : `Te faltan ${reward.points_cost - account.points} pts` }}
                   </button>
@@ -133,7 +131,7 @@
                       <button
                         @click="confirmRedeem(reward)"
                         :disabled="redeeming"
-                        class="flex-1 rounded-lg bg-primary-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-primary-800 disabled:opacity-50"
+                        class="flex-1 btn-primary px-3 py-2 text-xs font-semibold"
                       >
                         {{ redeeming ? 'Canjeando…' : 'Confirmar canje' }}
                       </button>
@@ -149,7 +147,7 @@
                 </div>
               </div>
               <p v-else class="mt-5 text-sm text-earth-500">
-                Pronto tendremos recompensas disponibles.
+                {{ pageContent.rewards.emptyText }}
               </p>
 
               <p v-if="redeemMessage" class="mt-4 text-sm" :class="redeemError ? 'text-red-600' : 'text-earth-600'">
@@ -169,7 +167,7 @@
               </button>
               <NuxtLink
                 to="/catalog"
-                class="mt-5 block rounded-xl bg-primary-900 py-3 text-sm font-medium tracking-wide text-white transition hover:bg-primary-800"
+                class="mt-5 btn-primary w-full py-3 text-sm font-semibold tracking-wide"
               >
                 Usarlo en mi compra
               </NuxtLink>
@@ -198,23 +196,20 @@
         </div>
 
         <!-- Cómo funciona -->
-        <div class="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div class="rounded-2xl border border-earth-100 bg-white p-5">
-            <p class="text-2xl">1</p>
-            <p class="mt-2 text-sm font-semibold text-earth-900">Compra con tu correo</p>
-            <p class="mt-1 text-xs text-earth-500">Cada pedido pagado suma puntos automáticamente.</p>
-          </div>
-          <div class="rounded-2xl border border-earth-100 bg-white p-5">
-            <p class="text-2xl">2</p>
-            <p class="mt-2 text-sm font-semibold text-earth-900">Acumula</p>
-            <p class="mt-1 text-xs text-earth-500">
-              1 punto por cada ${{ account?.mxn_per_point || 10 }} MXN de tu compra.
-            </p>
-          </div>
-          <div class="rounded-2xl border border-earth-100 bg-white p-5">
-            <p class="text-2xl">3</p>
-            <p class="mt-2 text-sm font-semibold text-earth-900">Canjea</p>
-            <p class="mt-1 text-xs text-earth-500">Recibe un cupón exclusivo de un solo uso.</p>
+        <div v-if="pageContent.howItWorks.steps.length" class="mt-10">
+          <h2 v-if="pageContent.howItWorks.title" class="mb-4 text-center text-lg font-serif font-bold text-earth-900">
+            {{ pageContent.howItWorks.title }}
+          </h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div
+              v-for="(step, index) in pageContent.howItWorks.steps"
+              :key="index"
+              class="rounded-2xl border border-earth-100 bg-white p-5"
+            >
+              <p class="text-2xl">{{ index + 1 }}</p>
+              <p class="mt-2 text-sm font-semibold text-earth-900">{{ step.title }}</p>
+              <p class="mt-1 text-xs text-earth-500">{{ renderStepText(step.description) }}</p>
+            </div>
           </div>
         </div>
       </div>
@@ -229,6 +224,73 @@ useSeoMeta({
 })
 
 const COUPON_KEY = 'pitaya-coupon'
+
+const supabase = useNuxtApp().$supabase
+
+// Contenido editable desde admin › Sitio Web › Lealtad (site_config.loyalty_page).
+const pageContent = reactive({
+  header: {
+    badge: 'Pitaya Lab · Lealtad',
+    title: 'Tus puntos,',
+    highlight: 'tu recompensa',
+    description: 'Acumula puntos en cada compra y cámbialos por cupones exclusivos para tus siguientes pedidos.',
+  },
+  access: {
+    emoji: '🔗',
+    title: 'Abre tu enlace personal',
+    description: 'Para ver tus puntos y canjearlos, entra desde el botón «Ver mis puntos» que viene en el correo de confirmación de tu último pedido.',
+    note: 'Ese enlace es personal y caduca a los 180 días; cada compra te manda uno nuevo.',
+    ctaLabel: 'Ver fragancias',
+    ctaUrl: '/catalog',
+  },
+  howItWorks: {
+    title: 'Cómo funciona',
+    steps: [
+      { title: 'Compra con tu correo', description: 'Cada pedido pagado suma puntos automáticamente.' },
+      { title: 'Acumula', description: '1 punto por cada ${mxn_per_point} MXN de tu compra.' },
+      { title: 'Canjea', description: 'Recibe un cupón exclusivo de un solo uso.' },
+    ],
+  },
+  rewards: {
+    title: 'Cupones exclusivos',
+    description: 'Canjea tus puntos por estos descuentos.',
+    emptyText: 'Pronto tendremos recompensas disponibles.',
+  },
+  noPoints: {
+    emoji: '🍇',
+    title: 'Aún no tienes puntos acumulados',
+    description: 'Tus puntos aparecerán aquí en cuanto se acredite tu primer pedido pagado.',
+    ctaLabel: 'Ver fragancias',
+    ctaUrl: '/catalog',
+  },
+})
+
+async function loadConfig() {
+  if (!supabase) return
+  try {
+    const { data, error: cfgErr } = await supabase
+      .from('site_config')
+      .select('key, value')
+      .eq('key', 'loyalty_page')
+      .maybeSingle()
+    if (cfgErr) throw cfgErr
+    const value = data?.value
+    if (value) {
+      if (value.header) Object.assign(pageContent.header, value.header)
+      if (value.access) Object.assign(pageContent.access, value.access)
+      if (value.howItWorks) Object.assign(pageContent.howItWorks, value.howItWorks)
+      if (value.rewards) Object.assign(pageContent.rewards, value.rewards)
+      if (value.noPoints) Object.assign(pageContent.noPoints, value.noPoints)
+    }
+  } catch (e) {
+    console.warn('Error cargando contenido de Lealtad:', e?.message)
+  }
+}
+
+function renderStepText(text) {
+  const mxn = Number(account.value?.mxn_per_point) || 10
+  return String(text || '').replace(/\{mxn_per_point\}/g, String(mxn))
+}
 
 const route = useRoute()
 const token = ref(String(route.query.token || '').trim())
@@ -246,6 +308,7 @@ const generatedCode = ref('')
 const copied = ref(false)
 
 onMounted(() => {
+  loadConfig()
   if (token.value) loadAccount()
 })
 

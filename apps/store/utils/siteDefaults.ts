@@ -17,6 +17,10 @@ export const defaultFooter = {
   amazon_link: 'https://www.amazon.com.mx/stores/PitayaLab/page/9A7C33BA-7EBF-41E8-9F0F-FEE7FE78A329?',
   stripe_link: 'https://climate.stripe.com/Ul0lzt',
   show_stripe: true,
+  // Enlace "Programa de puntos" del footer (editable en admin › Sitio Web › Globales).
+  // Por defecto apunta a /lealtad; se puede cambiar a la landing informativa del CMS.
+  loyalty_label: 'Programa de puntos',
+  loyalty_path: '/lealtad',
   social: [],
 }
 

@@ -37,6 +37,27 @@
         </div>
       </div>
 
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Etiqueta del enlace "Programa de puntos"</label>
+          <input
+            v-model="form.loyalty_label"
+            type="text"
+            class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm"
+          />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">URL del enlace "Programa de puntos"</label>
+          <input
+            v-model="form.loyalty_path"
+            type="text"
+            placeholder="/paginas/programa-de-puntos"
+            class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:border-primary-400 outline-none transition-all text-sm font-mono"
+          />
+          <p class="text-xs text-gray-400 mt-1">Déjalo vacío para ocultar el enlace del footer.</p>
+        </div>
+      </div>
+
       <div class="flex items-center justify-between p-4 rounded-xl border border-gray-200">
         <div>
           <p class="text-sm font-medium text-gray-800">Mostrar sello Stripe Climate</p>
@@ -104,6 +125,8 @@ const form = reactive({
   amazon_link: 'https://www.amazon.com.mx/stores/PitayaLab/page/9A7C33BA-7EBF-41E8-9F0F-FEE7FE78A329?',
   stripe_link: 'https://climate.stripe.com/Ul0lzt',
   show_stripe: true,
+  loyalty_label: 'Programa de puntos',
+  loyalty_path: '/lealtad',
   social: [],
 })
 

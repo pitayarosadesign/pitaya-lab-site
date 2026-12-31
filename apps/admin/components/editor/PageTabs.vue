@@ -41,6 +41,7 @@ const tabs = [
   { key: 'contact', label: 'Contacto', icon: '✉️', to: '/site/contact' },
   { key: 'resena', label: 'Reseñas', icon: '⭐', to: '/site/resena' },
   { key: 'recomendados', label: 'Recomendados', icon: '🏆', to: '/site/recomendados' },
+  { key: 'lealtad', label: 'Lealtad', icon: '🎁', to: '/site/lealtad' },
   { key: 'paginas', label: 'Páginas', icon: '📄', to: '/paginas' },
   { key: 'legal', label: 'Legal', icon: '📜', to: '/site/legal' },
   { key: 'apariencia', label: 'Apariencia', icon: '🎨', to: '/site/apariencia' },
