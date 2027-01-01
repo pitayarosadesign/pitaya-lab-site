@@ -414,7 +414,7 @@ function formatMoney(value) {
 
 function formatDate(value) {
   if (!value) return ''
-  return new Date(value).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })
+  return new Date(value).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Mexico_City' })
 }
 
 function labelForType(type) {

@@ -838,7 +838,11 @@ function formatPrice(price) {
 function formatDate(dateStr) {
   if (!dateStr) return ''
   try {
-    return new Date(dateStr + 'T00:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })
+    // Fecha de calendario (YYYY-MM-DD) interpretada a mediodía UTC para que
+    // servidor (UTC) y cliente (GMT-6) formateen el mismo día.
+    const [y, m, d] = String(dateStr).slice(0, 10).split('-').map(Number)
+    if (!y || !m || !d) return dateStr
+    return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' })
   } catch {
     return dateStr
   }

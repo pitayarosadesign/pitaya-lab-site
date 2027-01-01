@@ -15,6 +15,11 @@
  * La leyenda predominante es "Entrega estimada el [fecha]" (límite máximo y
  * honesto), calculada sumando DÍAS HÁBILES (lunes a viernes, excluyendo
  * festivos de México) a la compra.
+ *
+ * ⚠️ ZONA HORARIA: todo el cálculo se hace sobre la hora de Ciudad de México
+ * (America/Mexico_City) y las fechas intermedias se representan a mediodía
+ * UTC. Así, el servidor (UTC) y el navegador (GMT-6) obtienen el MISMO
+ * resultado y no se producen desajustes de hidratación.
  */
 
 export interface DeliveryEstimateConfig {
@@ -48,34 +53,67 @@ export const DEFAULT_DELIVERY_CONFIG: DeliveryEstimateConfig = {
   localPickupEnabled: true,
 }
 
+const TZ = 'America/Mexico_City'
+
 const MXN = new Intl.DateTimeFormat('es-MX', {
   weekday: 'long',
   day: 'numeric',
   month: 'long',
+  timeZone: TZ,
 })
 
 const MXN_MEDIUM = new Intl.DateTimeFormat('es-MX', {
   weekday: 'short',
   day: 'numeric',
   month: 'short',
+  timeZone: TZ,
 })
+
+// Descompone un instante en sus componentes de calendario vistos desde la
+// zona horaria de Ciudad de México (año, mes 1-12, día, hora, minuto).
+const MX_PARTS_FMT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: TZ,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+function mxParts(instant: Date): { y: number; m: number; d: number; hour: number; minute: number } {
+  const p: Record<string, string> = {}
+  for (const part of MX_PARTS_FMT.formatToParts(instant)) {
+    if (part.type !== 'literal') p[part.type] = part.value
+  }
+  return { y: Number(p.year), m: Number(p.month), d: Number(p.day), hour: Number(p.hour), minute: Number(p.minute) }
+}
+
+// Día de la semana (0=domingo … 6=sábado) de una fecha de calendario.
+function dowOf(y: number, m: number, d: number): number {
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+}
+
+// Fecha de calendario → Date a mediodía UTC. Así getFullYear/getMonth/getDate
+// devuelven el mismo día en servidor (UTC) y cliente (GMT-6), porque 12:00 UTC
+// sigue siendo el mismo día calendario en México (06:00).
+function calendarDate(y: number, m: number, d: number): Date {
+  return new Date(Date.UTC(y, m - 1, d, 12, 0, 0))
+}
 
 /**
  * Festivos federales de México (fijos + los que se recorren a lunes).
+ * `m` es mes 1-12.
  */
-function isHoliday(date: Date): boolean {
-  const m = date.getMonth() // 0-based
-  const d = date.getDate()
-  const dow = date.getDay()
-
+function isHoliday(y: number, m: number, d: number, dow: number): boolean {
   // Fijos
-  if ((m === 0 && d === 1) || (m === 4 && d === 1) || (m === 8 && d === 16) || (m === 11 && d === 25)) return true
+  if ((m === 1 && d === 1) || (m === 5 && d === 1) || (m === 9 && d === 16) || (m === 12 && d === 25)) return true
   // Primer lunes de febrero (Constitución)
-  if (m === 1 && dow === 1 && d <= 7) return true
+  if (m === 2 && dow === 1 && d <= 7) return true
   // Tercer lunes de marzo (Natalicio de Benito Juárez)
-  if (m === 2 && dow === 1 && d >= 15 && d <= 21) return true
+  if (m === 3 && dow === 1 && d >= 15 && d <= 21) return true
   // Tercer lunes de noviembre (Revolución)
-  if (m === 10 && dow === 1 && d >= 15 && d <= 21) return true
+  if (m === 11 && dow === 1 && d >= 15 && d <= 21) return true
 
   return false
 }
@@ -83,10 +121,9 @@ function isHoliday(date: Date): boolean {
 /**
  * ¿Es una fecha día hábil (lunes a viernes, excluyendo festivos)?
  */
-function isBusinessDay(date: Date): boolean {
-  const dow = date.getDay()
+function isBusinessDay(y: number, m: number, d: number, dow: number): boolean {
   if (dow === 0 || dow === 6) return false
-  return !isHoliday(date)
+  return !isHoliday(y, m, d, dow)
 }
 
 /**
@@ -94,21 +131,26 @@ function isBusinessDay(date: Date): boolean {
  * Si `start` no es hábil, primero se recorre al siguiente hábil.
  */
 export function addBusinessDays(start: Date, days: number): Date {
-  const result = new Date(start)
-  // Si no es día hábil, avanzamos al siguiente lunes
+  const p = mxParts(start)
+  let y = p.y
+  let m = p.m
+  let d = p.d
   let added = 0
   while (added < days) {
-    result.setDate(result.getDate() + 1)
-    if (isBusinessDay(result)) added++
+    const next = new Date(Date.UTC(y, m - 1, d + 1))
+    y = next.getUTCFullYear()
+    m = next.getUTCMonth() + 1
+    d = next.getUTCDate()
+    if (isBusinessDay(y, m, d, dowOf(y, m, d))) added++
   }
-  return result
+  return calendarDate(y, m, d)
 }
 
 /**
- * ¿La fecha/hora actual ya pasó el corte de las 13:00 del mismo día?
+ * ¿La hora (de Ciudad de México) ya pasó el corte del mismo día?
  */
-function isAfterCutoff(date: Date, hour: number, minute: number): boolean {
-  return date.getHours() > hour || (date.getHours() === hour && date.getMinutes() >= minute)
+function isAfterCutoff(hour: number, minute: number, cfgHour: number, cfgMinute: number): boolean {
+  return hour > cfgHour || (hour === cfgHour && minute >= cfgMinute)
 }
 
 /**
@@ -121,10 +163,12 @@ export function calculateShipDate(
   _isBackorder: boolean,
   cfg = DEFAULT_DELIVERY_CONFIG
 ): Date {
-  const todayIsBusiness = isBusinessDay(now)
-  if (todayIsBusiness && !isAfterCutoff(now, cfg.sameDayCutoffHour, cfg.sameDayCutoffMinute)) {
+  const p = mxParts(now)
+  const dow = dowOf(p.y, p.m, p.d)
+  const todayIsBusiness = isBusinessDay(p.y, p.m, p.d, dow)
+  if (todayIsBusiness && !isAfterCutoff(p.hour, p.minute, cfg.sameDayCutoffHour, cfg.sameDayCutoffMinute)) {
     // La elaboración arranca hoy mismo (aún no pasa el corte)
-    return new Date(now)
+    return calendarDate(p.y, p.m, p.d)
   }
   // Arranca el siguiente día hábil
   return addBusinessDays(now, 1)
