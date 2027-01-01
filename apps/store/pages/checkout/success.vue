@@ -182,14 +182,23 @@ onMounted(async () => {
   let purchaseEmail = ''
   let purchasePhone = ''
 
-  if (sessionId) {
+  // El endpoint acepta session_id (flujo Stripe) o order (enlace directo con
+  // el número de pedido). Unificamos el polling para que ambas rutas puedan
+  // confirmar el pago y disparar la conversión de Google Ads / Meta.
+  const sessionQuery = sessionId
+    ? `session_id=${encodeURIComponent(sessionId)}`
+    : orderFromUrl
+      ? `order=${encodeURIComponent(orderFromUrl)}`
+      : ''
+
+  if (sessionQuery) {
     // El webhook de Stripe (que crea/confirma la orden) puede tardar unos
     // segundos tras la redirección. Reintentamos hasta 10 veces con 2 s de
     // espera (~18 s) para ligar el evento al número PIT-xxxx una vez que el
     // pago esté confirmado.
     for (let attempt = 0; attempt < 10; attempt++) {
       try {
-        const { data } = await $fetch(`/api/checkout/session?session_id=${sessionId}`)
+        const { data } = await $fetch(`/api/checkout/session?${sessionQuery}`)
         if (data?.orderNumber) {
           orderNumber.value = data.orderNumber
         }
