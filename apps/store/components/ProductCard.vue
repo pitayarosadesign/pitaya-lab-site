@@ -90,48 +90,14 @@
         {{ productName }}
       </h3>
 
-      <!-- Insignia de calificación (solo si tiene reseñas aprobadas) -->
-      <NuxtLink
-        v-if="showRating"
-        :to="ratingLink"
-        class="inline-flex items-center gap-1 self-start -mt-1 mb-2 text-[13px] font-semibold text-earth-600 hover:text-primary-600 transition-colors"
-        :aria-label="`${reviewCount} reseñas con calificación ${formatRating(avgRating)}`"
-      >
-        <svg class="w-4 h-4 text-amber-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.958a1 1 0 00.95.69h4.163c.969 0 1.371 1.24.588 1.81l-3.368 2.447a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.539 1.118l-3.367-2.447a1 1 0 00-1.175 0l-3.367 2.447c-.784.57-1.838-.197-1.539-1.118l1.286-3.957a1 1 0 00-.363-1.118L2.062 9.385c-.783-.57-.38-1.81.588-1.81h4.163a1 1 0 00.95-.69l1.286-3.958z"/>
-        </svg>
-        <span>{{ formatRating(avgRating) }}</span>
-        <span class="text-earth-400 font-normal">({{ reviewCount }})</span>
-      </NuxtLink>
-
-      <!-- Subtítulo (reemplaza la descripción larga, que se cortaba) -->
+      <!-- Subtítulo corto (familia/aroma); la descripción larga vive en el detalle -->
       <p
-        v-if="subtitle || shortDescription"
-        class="text-sm text-earth-600 mb-3 line-clamp-2 flex-grow"
+        v-if="cardSubtitle"
+        class="text-xs text-earth-500 mb-3 truncate"
         itemprop="description"
       >
-        {{ subtitle || shortDescription }}
+        {{ cardSubtitle }}
       </p>
-
-      <!-- 🌸 Fragancias disponibles (deduplicadas por perfil de aroma) -->
-      <div v-if="uniqueFragrances.length" class="mb-3">
-        <div class="flex flex-wrap gap-1.5">
-          <span
-            v-for="frag in uniqueFragrances.slice(0, 4)"
-            :key="frag.id"
-            class="inline-flex items-center px-2 py-0.5 rounded-full bg-primary-50 text-primary-700 text-[11px] font-medium border border-primary-100"
-            :title="frag.name"
-          >
-            {{ frag.name }}
-          </span>
-          <span
-            v-if="uniqueFragrances.length > 4"
-            class="inline-flex items-center px-2 py-0.5 rounded-full bg-earth-50 text-earth-500 text-[11px] font-medium"
-          >
-            +{{ uniqueFragrances.length - 4 }}
-          </span>
-        </div>
-      </div>
 
       <!-- PRECIO -->
       <div class="mb-4" itemprop="offers" itemscope itemtype="https://schema.org/Offer">
@@ -146,9 +112,8 @@
         <meta itemprop="availability" :content="isSoldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock'" />
       </div>
 
-      <!-- Botones de acción -->
-      <div class="mt-auto pt-3 space-y-2">
-        <!-- Agotado -->
+      <!-- Botón de acción único: Agotado / stepper en carrito / Agregar -->
+      <div class="mt-auto pt-3">
         <button
           v-if="isSoldOut"
           type="button"
@@ -158,49 +123,40 @@
           Agotado
         </button>
 
-        <!-- Cantidad + Agregar al carrito -->
-        <div v-else class="flex items-stretch gap-2">
-          <div class="flex items-center border border-earth-200 rounded-xl bg-white shrink-0">
-            <button
-              type="button"
-              @click="decrement"
-              :disabled="qty <= minQty"
-              class="w-8 h-11 flex items-center justify-center text-earth-500 hover:text-earth-700 disabled:opacity-30 transition-colors"
-              aria-label="Disminuir cantidad"
-            >−</button>
-            <span class="w-8 text-center text-sm font-bold text-earth-800">{{ qty }}</span>
-            <button
-              type="button"
-              @click="increment"
-              :disabled="!canIncrement"
-              class="w-8 h-11 flex items-center justify-center text-earth-500 hover:text-earth-700 disabled:opacity-30 transition-colors"
-              aria-label="Aumentar cantidad"
-            >+</button>
-          </div>
+        <!-- En carrito: stepper compacto [ - ] qty [ + ] -->
+        <div
+          v-else-if="inCartQty > 0"
+          class="flex items-center justify-between border border-primary-600 rounded-xl overflow-hidden bg-white"
+        >
           <button
-            @click="addToCart"
-            :disabled="!canAdd"
-            class="flex-1 btn-primary px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z"/>
-            </svg>
-            {{ requiresPersonalization ? 'Personalizar' : 'Agregar' }}
-          </button>
+            type="button"
+            @click="decrementCart"
+            class="w-11 h-11 flex items-center justify-center text-primary-700 hover:bg-primary-50 transition-colors"
+            aria-label="Disminuir cantidad"
+          >−</button>
+          <span class="flex-1 text-center text-sm font-bold text-earth-900">{{ inCartQty }}</span>
+          <button
+            type="button"
+            @click="incrementCart"
+            :disabled="!canIncrementCart"
+            class="w-11 h-11 flex items-center justify-center text-primary-700 hover:bg-primary-50 disabled:opacity-30 transition-colors"
+            aria-label="Aumentar cantidad"
+          >+</button>
         </div>
 
-        <!-- Botón Ver detalle (outline) -->
-        <NuxtLink
-          v-if="productSlug"
-          :to="productLink"
-          class="w-full inline-flex items-center justify-center gap-2 border border-earth-200 hover:border-primary-300 text-earth-600 hover:text-primary-700 bg-white hover:bg-primary-50/50 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all active:scale-95"
+        <!-- Agregar -->
+        <button
+          v-else
+          type="button"
+          @click="addToCart"
+          :disabled="!canAdd"
+          class="w-full btn-primary px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z"/>
           </svg>
-          Ver detalle
-        </NuxtLink>
+          {{ requiresPersonalization ? 'Personalizar' : 'Agregar' }}
+        </button>
       </div>
 
       <!-- Toast de confirmación -->
@@ -397,6 +353,7 @@ const isSoldOut = computed(() => {
 // Unidades ya agregadas de este mismo producto/variante.
 const cartKey = computed(() => String(props.productId || props.productSlug || props.productName))
 const inCartQty = computed(() => cart.quantityInCart(cartKey.value, defaultVariant.value?.id ?? null))
+const cartVariantId = computed(() => defaultVariant.value?.id ?? null)
 
 // Stock restante considerando lo que ya está en el carrito.
 const remainingStock = computed(() =>
@@ -411,6 +368,12 @@ const canAdd = computed(() =>
   remainingStock.value == null ? true : remainingStock.value >= minQty.value
 )
 
+// Para el stepper cuando el producto ya está en el carrito: se puede sumar una
+// unidad más mientras quede stock restante (null = sin límite).
+const canIncrementCart = computed(() =>
+  remainingStock.value == null ? true : remainingStock.value > 0
+)
+
 function decrement() {
   qty.value = Math.max(minQty.value, qty.value - 1)
 }
@@ -418,6 +381,21 @@ function decrement() {
 function increment() {
   if (!canIncrement.value) return
   qty.value = qty.value + 1
+}
+
+// Stepper del carrito: ajusta directamente la cantidad en el store.
+function incrementCart() {
+  if (!canIncrementCart.value) return
+  cart.updateQuantity(cartKey.value, inCartQty.value + 1, cartVariantId.value)
+}
+
+function decrementCart() {
+  const next = inCartQty.value - 1
+  if (next < minQty.value) {
+    cart.removeItem(cartKey.value, cartVariantId.value)
+  } else {
+    cart.updateQuantity(cartKey.value, next, cartVariantId.value)
+  }
 }
 
 // Imagen optimizada (redimensionada/comprimida por Supabase) para carga rápida
@@ -459,6 +437,14 @@ const uniqueFragrances = computed(() => {
     if (key && !seen.has(key)) seen.set(key, f)
   }
   return [...seen.values()]
+})
+
+// Subtítulo corto de la tarjeta: el subtítulo del producto o, si no existe,
+// el nombre del primer aroma vinculado (familia/aroma).
+const cardSubtitle = computed(() => {
+  if (props.subtitle) return props.subtitle
+  const f = (props.fragrances || [])[0]
+  return f?.name || ''
 })
 
 // Distintivo visible: el badge manual o, si está vacío, "Best Seller" para destacados.
